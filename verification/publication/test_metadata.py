@@ -52,12 +52,12 @@ class PublicationContracts(unittest.TestCase):
             'har': har['version'],
         }
         self.assertEqual(versions, {
-            'maven': '2.5.3',
-            'maven-package': '2.5.3',
-            'maven-consumer': '2.5.3',
-            'verify-consumer': '2.5.3',
-            'pod': '2.5.4',
-            'har': '2.5.3',
+            'maven': '2.5.7',
+            'maven-package': '2.5.7',
+            'maven-consumer': '2.5.7',
+            'verify-consumer': '2.5.7',
+            'pod': '2.5.7',
+            'har': '2.5.7',
         })
         for path, current in (('CHANGELOG.md', versions['maven']),
                               ('CHANGELOG.md', versions['pod']),
@@ -71,6 +71,9 @@ class PublicationContracts(unittest.TestCase):
             self.assertEqual(title, current, f'{path}: use ## <version>; put release status in the body')
             self.assertRegex(body, r'(?m)^-[ \t]+\S', path)
         self.assertIn(':tag => "native-#{s.version}"', (root / 'GYWebView.podspec').read_text())
+        har_root = root / 'ohos/webview-native'
+        self.assertEqual((har_root / 'LICENSE').read_bytes(), (root / 'LICENSE').read_bytes())
+        self.assertIn(f"ohpm install @gycrosskit/webview@{versions['har']}", (har_root / 'README.md').read_text())
         consumer = json.loads((root / 'ohos/verification-consumer/consumer/oh-package.json5').read_text())
         for manifest in (har, consumer):
             self.assertEqual(manifest['dependencies']['@gycrosskit/system-actions-native'], '1.0.2')

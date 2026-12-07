@@ -1,10 +1,12 @@
 # GY WebView 鸿蒙 HAR
 
-`@gycrosskit/webview` 的 **2.5.3**。本组件自己封装系统 ArkWeb，供 Kuikly 2.29.1 使用，最低 HarmonyOS 6.0.2 / API 22。依赖 `@kuikly-open/render:^2.29.1` 与 `@gycrosskit/system-actions-native:1.0.2`，后者提供共用窗口执行 owner。
+`@gycrosskit/webview` 的 **2.5.7** 发布准备，来源为 `har-2.5.7`。配套 Maven core/Kuikly `2.5.7`，iOS 使用 `native-2.5.7`；逐渠道确认发布和独立消费后再升级宿主。本组件自己封装系统 ArkWeb，供 Kuikly 2.29.1 使用，最低 HarmonyOS 6.0.2 / API 22。依赖 `@kuikly-open/render:^2.29.1` 与 `@gycrosskit/system-actions-native:1.0.2`，后者提供共用窗口执行 owner。
 
 rc.14 修复初始页面 URL 规范化：scheme/host 大小写、默认端口和空路径按同一文档身份匹配；path/query/fragment 保留原字节，allowedUrls 仍匹配实际 URL 原字符串。主帧 capability、nonce、owner 与单次回复门禁保持有效。
 
 从 2.0.0 起升级须在宿主实例覆盖 `selectHostFiles`／`revokeHostFiles`；未接线时取消文件请求，不再启动内置选择器。宿主负责系统选择与文件 lease，WebView 保留来源和文档门禁；完整迁移见[接入指南](../../docs/接入指南.md#200-文件选择迁移)。
+
+原生导航诊断默认关闭。新版 Kuikly Renderer 注册 `onEvent` 后调用 `GYWebView.subscribeDiagnostics(true)`，替换事件回调会撤销订阅；仅升级 HAR 不会启用新事件。当前开始回调分配诊断代次，后续 URL-only 回调仅标候选关系；实际拒绝新窗口后才记录取消，不改变 ArkWeb 导航与表单行为。字段、限频与 App 关联边界见[功能与平台差异](../../docs/功能与平台差异.md#原生导航诊断未发布候选)。
 
 ## 安装与注册
 
@@ -15,7 +17,7 @@ rc.14 修复初始页面 URL 规范化：scheme/host 大小写、默认端口和
 先按组织要求配置私有 OHPM Registry 和访问身份，再安装精确版本。
 
 ```bash
-ohpm install @gycrosskit/webview@2.5.3
+ohpm install @gycrosskit/webview@2.5.7
 ```
 
 本地候选消费使用 `assembleHar` 输出并核对 SHA-256。干净消费者的 WebView 和宿主直接依赖共用同一个 system-actions `1.0.2`。本地候选消费与私库正式安装分别验收。

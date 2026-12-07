@@ -4,12 +4,12 @@
 .gitattributes[FC3T]: F:固定文本检出的 LF 行尾以保持 AOCI 字节基线跨平台一致 | R:- | A:- | S:-
 .gitignore[FC3T]: F:忽略本地构建、OHOS 工具生成文件、Python cache 与机器 MCP 配置 | R:- | A:- | S:-
 AGENTS.md[SG6S]: F:定义组件评审和 AOCI 会话与维护合同 | R:code:README.md | A:aoci_rules,aoci_overview,aoci_maintain | S:WebView 生命周期检查须区分旧/新 owner 与平台差异
-CHANGELOG.md[SV5S]: F:记录 WebView 各渠道版本的功能、兼容性与缺陷修复 | R:code:README.md,code:docs/功能与平台差异.md | A:- | S:2.5.4 仅为 iOS Git Pod 补丁，修复旧 WebKit 关闭原生媒体呈现时误调用 nil completion。
-GYWebView.podspec[FV7T]: F:声明 GYWebView 2.5.4 原生 Pod 的源码、构建参数和 Renderer 依赖 | R:code:ios/Sources/GYWebView.h,code:ios/Sources/GYWebView.m | A:GYWebView | S:通过 native-<版本> 标签分发，最低 iOS 15；保留 -ObjC 供 Kuikly 按类名加载。
+CHANGELOG.md[SV5S]: F:记录WebView三端版本、功能与兼容边界 | R:code:README.md,code:docs/功能与平台差异.md | A:- | S:2.5.7三端仅处发布准备；显式订阅导航诊断不改变业务行为，App接入和各渠道消费须另验。
+GYWebView.podspec[FV7T]: F:声明GYWebView 2.5.7原生Pod的源码与Renderer依赖 | R:code:ios/Sources/GYWebView.h,code:ios/Sources/GYWebView.m | A:GYWebView | S:通过native-版本标签分发，最低iOS15；Renderer范围不替代宿主精确选择，保留-ObjC供Kuikly按类名加载。
 LICENSE[SS2M]: F:保留自有 WebView 源码的 Apache 2.0 许可 | R:- | A:- | S:-
-README.md[SG6S]: F:介绍三端安装、导航、桥接和可选原生诊断的接入边界 | R:code:docs/功能与平台差异.md,code:docs/接入指南.md | A:AppWebView,GYWebView,WebViewLoadError | S:新增导航诊断仍是未发布候选，必须新版 Renderer 主动订阅，不可由当前渠道版本推定。
+README.md[SG6S]: F:介绍WebView三端安装、导航桥接和诊断接入边界 | R:code:docs/功能与平台差异.md,code:docs/接入指南.md | A:AppWebView,GYWebView,WebViewLoadError | S:2.5.7为三端发布准备，目标安装示例不证明制品已发布；诊断要求公共层、原生制品及新版Renderer显式订阅配套。
 VALIDATION.md[SV4T]: F:保存旧 Kotlin/Native、CMP 与多渠道打包验收记录 | R:code:docs/远程闭合验收.md,code:docs/开发与验证.md | A:- | S:-
-build.gradle.kts[FV6T]: F:统一 KMP 插件、Maven 默认版本与发布 staging 目录 | R:code:webview-core/build.gradle.kts,code:webview-kuikly/build.gradle.kts | A:GROUP,VERSION | S:受管生产以 VERSION 参数指定版本，本版的无参默认值为 2.5.3。
+build.gradle.kts[FV6T]: F:统一KMP插件、Maven默认版本及staging发布目录 | R:code:webview-core/build.gradle.kts,code:webview-kuikly/build.gradle.kts | A:GROUP,VERSION | S:受管生产以VERSION参数指定版本，无参默认2.5.7；预构建字节和渠道发布状态另验。
 gradle.properties[FV3T]: F:配置 Gradle JVM、AndroidX 及非传递 R | R:- | A:- | S:-
 gradlew[XV3S]: F:在 POSIX 环境配置 Java 并启动 Gradle Wrapper | R:code:gradle/wrapper/gradle-wrapper.properties | A:- | S:-
 gradlew.bat[XV3T]: F:在 Windows 上配置 Java 并启动 Gradle Wrapper | R:code:gradle/wrapper/gradle-wrapper.properties | A:- | S:-
@@ -28,10 +28,10 @@ settings.gradle.kts[FV5T]: F:配置 KMP 插件和 Maven 源，加载 WebView cor
 0.2.0-rc.9候选验收.md[SV4T]: F:保存 rc.9 的三端源码与测试、真 WKWebView 和原生回执候选证据 | R:code:docs/0.2.0-rc.9远程发布验收.md | A:- | S:-
 0.2.0-rc.9远程发布验收.md[SV4T]: F:记录 rc.9 的发布端归档与精确渠道回验结果 | R:code:docs/0.2.0-rc.9候选验收.md | A:- | S:-
 RC迁移说明.md[SV4T]: F:说明已移除 CMP 的历史消费者迁移、冻结候选和渠道边界 | R:code:docs/接入指南.md | A:- | S:-
-功能与平台差异.md[SU8M]: F:说明三端导航、Bridge、权限、媒体及原生诊断的实际能力差异 | R:code:docs/接入指南.md,code:docs/开发与验证.md,code:ios/Sources/GYWebView.m | A:- | S:Android与ArkWeb后续URL回调仅候选归属；WKNavigation才精确绑定。诊断默认关闭且有量限，首个同步提交可能早于订阅；旧WebKit关闭媒体呈现须传可调用block。
+功能与平台差异.md[SU8M]: F:说明三端导航、Bridge、权限媒体及原生诊断能力差异和版本配套 | R:code:docs/接入指南.md,code:docs/开发与验证.md,code:ios/Sources/GYWebView.m | A:- | S:2.5.7配套三端诊断，旧制品不包含该协议。Android与ArkWeb后续URL回调仅候选归属，WKNavigation才精确绑定；首同步提交可能早于订阅。旧WebKit关闭媒体呈现须传可调用block。
 完整源码审查.md[SQ5S]: F:保存共享请求、平台 WebView 与 Kuikly 接线的历史逐文件审查和验证限制 | R:code:docs/功能与平台差异.md | A:- | S:-
-开发与验证.md[SV6M]: F:提供组件编译、回归、原生诊断探针和各渠道证据边界 | R:code:docs/功能与平台差异.md,code:scripts/build.sh,code:ios/Tests/BooleanWireCheck.m | A:- | S:现行固定CI 8b3d38bf的component-run只编译，Android unit和iOS wire须单独执行；历史源码CI范围不代表当前运行。替身回归不代表SDK、制品消费或App真机验收。
-接入指南.md[SU8M]: F:说明三端请求、宿主权限、页面通道和可选诊断订阅接线 | R:code:docs/功能与平台差异.md,code:ios/Sources/GYWebView.h,code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebView.kt | A:AppWebView,GYWebView,subscribeDiagnostics | S:必须先注册新decoder再显式订阅；替换onEvent会撤销订阅。旧原生可能无命令回执，不可阻塞加载等回执。App负责实例到appViewId和商城会话的映射。
+开发与验证.md[SV6M]: F:提供源码回归、2.5.7发布准备与三端独立消费步骤及证据边界 | R:code:docs/功能与平台差异.md,code:scripts/verify-release.sh,code:verification-consumer/build.gradle.kts | A:- | S:固定CI 8b3d38bf的component-run只编译，unit与wire须另跑；Maven公开消费禁止源码替换，Pod安装及Registry HAR消费各自独立验证，不代替App真机。
+接入指南.md[SU8M]: F:说明三端请求、权限页面通道和2.5.7诊断配套接线 | R:code:docs/功能与平台差异.md,code:ios/Sources/GYWebView.h,code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebView.kt | A:AppWebView,GYWebView,subscribeDiagnostics | S:必须先注册新decoder再显式订阅，替换onEvent撤销订阅；旧原生可能无命令回执，不阻塞加载等待。App负责实例映射及商城会话关联，候选版本不可冒充已发布。
 早期页面通道候选验收.md[SU6T]: F:记录低权限 string bridge 及回复、会话 owner、导航代次和旧版本验收 | R:code:docs/接入指南.md | A:- | S:Boolean 回复不证明 H5 业务成功；宿主设握手超时
 远程闭合验收.md[SV5T]: F:保留旧版多渠道归档和消费者编译、链接验收证据 | R:code:docs/开发与验证.md | A:- | S:-
 
@@ -56,7 +56,7 @@ generate-scripts.py[XV6T]: F:从 Kotlin 的 iOS/早期页面脚本生成 Objecti
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ohos/===
 .gitignore[FC3T]: F:忽略鸿蒙 IDE、构建和 OHPM 产生的本地运行文件 | R:- | A:- | S:-
-README.md[SV5T]: F:说明 WebViewNative HAR 的鸿蒙构建与验收入口 | R:code:ohos/scripts/verify-har.sh,code:ohos/VERIFICATION.md | A:- | S:-
+README.md[SV5T]: F:说明2.5.7候选HAR的鸿蒙构建与验收入口 | R:code:ohos/scripts/verify-har.sh,code:ohos/VERIFICATION.md,code:ohos/webview-native/README.md | A:- | S:HAR来源为har-2.5.7，编译、私有Registry发布和精确消费分别确认。
 VERIFICATION.md[SV5T]: F:记录 ArkWeb 原生、源码与 HAR 消费验证的边界 | R:code:ohos/scripts/verify-har.sh,code:ohos/tests/contract.test.cjs | A:- | S:-
 build-profile.json5[FV6T]: F:登记默认 HarmonyOS API22 产品和 WebViewNative HAR 模块 | R:code:ohos/hvigorfile.ts | A:- | S:-
 hvigorfile.ts[FV3T]: F:为鸿蒙根工程注册 Hvigor appTasks | R:code:ohos/build-profile.json5 | A:- | S:-
@@ -98,13 +98,13 @@ module.json5[FV3T]: F:声明覆盖默认和平板设备的消费者 HAR | R:code
 hvigor-config.json5[FV3T]: F:配置独立消费者的 Hvigor 模型 | R:code:ohos/verification-consumer/hvigorfile.ts | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ohos/webview-native/===
-CHANGELOG.md[SV5S]: F:记录 ArkWeb HAR 版本及失败回调、页面、导航与生命周期变化 | R:code:ohos/webview-native/README.md | A:- | S:2.5.3 保留 ArkWeb 确认的 SSL 原因和原始码。
+CHANGELOG.md[SV5S]: F:记录ArkWeb HAR各版本的导航、能力与诊断变化 | R:code:ohos/webview-native/README.md | A:- | S:2.5.7新增默认关闭的显式订阅诊断，不调整导航表单或popup行为，仍处私有OHPM发布准备。
 Index.ets[EU7T]: F:导出 ArkWeb View、事件、请求、数据清理、Renderer 类型和全屏策略 | R:code:ohos/webview-native/src/main/ets/GYWebView.ets,code:ohos/webview-native/src/main/ets/WebViewWire.ts,code:ohos/webview-native/src/main/ets/OhosWebViewDataCleaner.ets | A:- | S:-
 LICENSE[SS2M]: F:保留 HarmonyOS HAR 自有代码的 Apache 2.0 许可 | R:- | A:- | S:-
-README.md[SU7S]: F:描述鸿蒙私有 2.5.3 包的安装、注册、文件回调与全屏配置 | R:code:ohos/webview-native/Index.ets,code:ohos/README.md | A:GYWebView,FullscreenWindowPolicy | S:表单在当前窗口提交。全屏 owner 由 System Actions 原生依赖提供。
+README.md[SU7S]: F:说明私有OHPM 2.5.7候选安装注册、诊断与文件全屏接线 | R:code:ohos/webview-native/Index.ets,code:ohos/README.md,code:docs/功能与平台差异.md | A:GYWebView,FullscreenWindowPolicy | S:仅升级HAR不启用诊断，须新版Renderer显式订阅；完整版本安装命令不等于Registry已发布，候选file HAR与正式消费分别验收。
 build-profile.json5[FV3T]: F:配置生产 HAR 的 stageMode 和默认产品目标 | R:code:ohos/build-profile.json5 | A:- | S:-
 hvigorfile.ts[FV3T]: F:注册 WebViewNative HAR 模块任务 | R:code:ohos/hvigorfile.ts | A:- | S:-
-oh-package.json5[FV6T]: F:声明私有 OHPM 2.5.3 的入口、元数据和 Renderer、窗口依赖 | R:code:ohos/webview-native/Index.ets | A:@gycrosskit/webview | S:Renderer ^2.29.1，System Actions 精确 1.0.2。
+oh-package.json5[FV6T]: F:声明私有OHPM 2.5.7的包入口、发布元数据及原生依赖 | R:code:ohos/webview-native/Index.ets | A:@gycrosskit/webview | S:Renderer保持^2.29.1，SystemActions精确1.0.2，不因组件版本统一而升级依赖。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ohos/webview-native/src/main/ets/===
 GYWebView.ets[IU9L]: F:管理ArkWeb导航、Bridge、媒体文件权限、窗口及可选原生诊断 | R:code:ohos/webview-native/src/main/ets/WebViewComponent.ets,code:ohos/webview-native/src/main/ets/WebViewWire.ts,code:ohos/webview-native/src/main/ets/WebPermissionDialog.ets | A:GYWebView,fail,selectHostFiles,revokeHostFiles,windowPolicyController | S:新窗口实际拒绝后才发诊断；主文档开始分配新ID，后续URL回调仅候选绑定。onEvent替换撤销订阅；每实例限8条每秒和128条总量，敏感页面无目标摘要。失败页保留内核绘制。
@@ -123,14 +123,14 @@ check-public-maven.py[TV6M]: F:按准确 Git Tag 提交核查下载到的公开 
 ci-build-kuikly-render.sh[OV6T]: F:用具体 Renderer 版本和源码或标签编译 iOS WebView Pod | R:code:GYWebView.podspec,code:scripts/build.sh | A:- | S:-
 ci-java.security[FV3T]: F:设置 CI JVM 正向和负向 DNS 缓存策略 | R:code:scripts/ci-repositories.gradle | A:- | S:-
 ci-repositories.gradle[FV5T]: F:按环境启用编译缓存，预热 Maven DNS 并要求行为测试真实执行 | R:code:scripts/build.sh,code:settings.gradle.kts | A:- | S:-
-package-maven.sh[OV6T]: F:生产并校验 Maven staging 变体、发行归档与摘要 | R:code:scripts/check-maven.py,code:jitpack-metadata.py | A:VERSION | S:默认生产 2.5.3，先清理本次 staging 避免上一版制品混入。
+package-maven.sh[OV6T]: F:构建校验Maven staging变体及发行归档摘要 | R:code:scripts/check-maven.py,code:jitpack-metadata.py | A:VERSION | S:默认版本2.5.7，先清理本次staging以防旧版本混入；打包本身不执行公开发布。
 verify-ios-native.sh[TV7T]: F:编译 ObjC 静态库、链接真实 iphoneos Renderer 并类型检查 Swift 公共 API | R:code:ios/Sources/GYWebView.h,code:ios/generate-scripts.py | A:WEBVIEW_IOS_RENDER_FRAMEWORK_DIR | S:-
 verify-ios-wire.sh[TV7S]: F:安装模拟器 WireCheck，启动本地页面与视频 fixture，运行并记录原生回执 | R:code:ios/Tests/BooleanWireCheck.m,code:ios/Tests/page-channel-server.py | A:WEBVIEW_SIMULATOR,WEBVIEW_HOST_PROVIDER_SOURCE | S:保留失败码和模拟器诊断；宿主文件 provider 集成显式选择
 verify-release.sh[TV7T]: F:从精确 Tag 下载校验候选并对 JitPack 做独立公开消费验证 | R:code:jitpack-install.sh,code:scripts/check-public-maven.py,code:verification-consumer/build.gradle.kts | A:VERSION | S:期望 inventory 源自校验过的归档；真实消费只走 JitPack
-verify.sh[TV6T]: F:串联三端编译、回归、Maven 2.5.3 消费以及原生检查 | R:code:scripts/verify-ios-native.sh,code:ohos/scripts/verify-har.sh | A:- | S:Maven 消费阶段固定使用明确版本。
+verify.sh[TV6T]: F:串联三端编译、回归、Maven 2.5.7消费和原生检查 | R:code:scripts/verify-ios-native.sh,code:ohos/scripts/verify-har.sh | A:- | S:消费阶段固定2.5.7，此脚本范围不能冒充现行component-run编译入口实际执行范围。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/verification-consumer/===
-build.gradle.kts[TV7S]: F:构建三端公开 API 验证消费者并检查组件版本、Bridge 与 UI 隔离 | R:code:verification-consumer/settings.gradle.kts | A:verifyExactComponentVersion,verifyNoCmpUi,verifyPageChannels | S:候选源码与公开制品验证分别走独立入口，消费者默认精确版本为 2.5.3。
+build.gradle.kts[TV7S]: F:构建三端公开API消费者并核对组件版本与UI隔离 | R:code:verification-consumer/settings.gradle.kts | A:verifyExactComponentVersion,verifyNoCmpUi,verifyPageChannels | S:默认精确版本2.5.7，verifyLocalSource与remoteOnly互斥；两个WebView产品及变体必须同版，公开消费禁止用源码替代。
 gradle.properties[FV3T]: F:配置消费者 Gradle JVM 与 AndroidX 环境 | R:code:verification-consumer/build.gradle.kts | A:- | S:-
 settings.gradle.kts[FV6T]: F:选择独立消费者的精确 JitPack、本地 Maven 或显式源码接线 | R:code:verification-consumer/build.gradle.kts | A:remoteOnly,webViewMavenRepo,verifyLocalSource | S:remoteOnly 对 WebView 组独占公开站点
 
@@ -205,7 +205,7 @@ picture-in-picture-script.test.cjs[TU6T]: F:以 DOM fixture 验证生产 PiP 脚
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/verification/publication/===
 test_jitpack_install.py[TV5T]: F:用模拟 Release 下载验证冻结归档来源、摘要及安全安装 | R:code:jitpack-install.sh | A:- | S:-
 test_maven_check.py[TV5T]: F:验证 Maven 检查脚本对有缺陷或完整测试制品的判定 | R:code:scripts/check-maven.py | A:- | S:-
-test_metadata.py[TV5S]: F:核对各发行渠道的版本与变更记录，验证 Maven 元数据裁剪和摘要 | R:code:jitpack-metadata.py,code:GYWebView.podspec,code:CHANGELOG.md | A:PublicationContracts | S:Pod 独立为 2.5.4 并核对其变更章节，Maven/HAR 锁定 2.5.3；发现真实资源文件时拒绝裁剪并保留原件。
+test_metadata.py[TV5S]: F:验证三端2.5.7版本配套、HAR发布文件和Maven元数据裁剪 | R:code:jitpack-metadata.py,code:GYWebView.podspec,code:CHANGELOG.md,code:ohos/webview-native/oh-package.json5 | A:PublicationContracts | S:核HAR当前版本标题、精确安装命令和模块LICENSE字节；有真实资源文件即拒绝裁剪，源码检查不替代实际归档验收。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/verification/===
 video-scripts.test.cjs[TU5T]: F:验证生产视频镜像与播放脚本在同源、异源 iframe 和无视频时的行为 | R:code:webview-core/build.gradle.kts | A:- | S:-

@@ -1,8 +1,10 @@
 # GY CrossKit WebView
 
-未发布候选新增默认关闭的原生导航诊断：新版 Kuikly Renderer 注册 `onEvent` 后调用 `GYWebView.subscribeDiagnostics(true)`，接收 `WebViewEvent.Diagnostic`。不改变导航和 popup 策略；实例、文档关系与观察边界见[功能与平台差异](docs/功能与平台差异.md#原生导航诊断未发布候选)。
+`2.5.7` 三端发布准备，新增默认关闭的原生导航诊断：新版 Kuikly Renderer 注册 `onEvent` 后调用 `GYWebView.subscribeDiagnostics(true)`，接收 `WebViewEvent.Diagnostic`。不改变导航和 popup 策略；实例、文档关系与观察边界见[功能与平台差异](docs/功能与平台差异.md#原生导航诊断未发布候选)。
 
-iOS Git Pod `2.5.4` 修复旧版 WebKit 在关闭视频呈现时可能触发的闪退。Maven/JitPack 和鸿蒙私有 OHPM 使用 `2.5.3`，提供主文档 SSL 诊断。实际发布状态以各渠道回执为准。
+本轮配套 Maven/JitPack `2.5.7`、iOS Git Pod `native-2.5.7`、私有 OHPM `@gycrosskit/webview@2.5.7`（来源 `har-2.5.7`）。以下精确安装示例是本轮目标，只有相应渠道发布与独立消费确认后才可用于 App 正式升级；本次不修改 App。Maven 升级须同步新版 core/Kuikly，iOS 与 Harmony 还须升级对应原生制品；仅更新其中一层不会自动启用诊断。
+
+历史 iOS Git Pod `2.5.4` 修复旧版 WebKit 关闭视频呈现时可能闪退，Maven `2.5.6` 包含 Android 旧内核消息通道修复；历史 HAR/OHPM `2.5.3` 提供主文档 SSL 诊断，旧版本与原验收记录保留。
 
 济世三端已使用正式远程依赖编译，Android、iOS 已安装；私库字节与真实安装已核对，用户设备行为另行验收。通用 HAR 消费及 macOS 上的正式 Maven / Git Pod 完整消费通过，旧网络失败记录保留；Linux 公开消费仍 deferred。`2.3.2` / `native-2.3.2` 仅有冻结 Tag / 候选且未完成正式发行，旧 Tag、制品和历史记录保持。
 
@@ -62,19 +64,19 @@ dependencyResolutionManagement {
 
 ```kotlin
 // Kuikly Android/iOS/HarmonyOS
-implementation("com.github.gycrosskit.compose-webview:webview-kuikly:2.5.3")
+implementation("com.github.gycrosskit.compose-webview:webview-kuikly:2.5.7")
 ```
 
 iOS Kuikly 另外安装原生 Pod；它不替代 KMP 依赖：
 
 ```ruby
-pod 'GYWebView', :git => 'https://github.com/gycrosskit/compose-webview.git', :tag => 'native-2.5.4'
+pod 'GYWebView', :git => 'https://github.com/gycrosskit/compose-webview.git', :tag => 'native-2.5.7'
 ```
 
 原生 Pod 的 Renderer 范围为 `>= 2.29.1, < 3.0`，由宿主统一选择；消费边界见
 [Renderer 依赖约束](docs/功能与平台差异.md#renderer-依赖约束)。
 
-HarmonyOS 通过私有 OHPM 安装 `@gycrosskit/webview@2.5.3`。接线见[鸿蒙接入指南](ohos/webview-native/README.md)。
+HarmonyOS 本轮通过私有 OHPM 安装 `@gycrosskit/webview@2.5.7`。接线见[鸿蒙接入指南](ohos/webview-native/README.md)。
 
 ## 快速使用
 
