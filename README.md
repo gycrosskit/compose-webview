@@ -1,5 +1,7 @@
 # GY CrossKit WebView
 
+未发布候选新增默认关闭的原生导航诊断：新版 Kuikly Renderer 注册 `onEvent` 后调用 `GYWebView.subscribeDiagnostics(true)`，接收 `WebViewEvent.Diagnostic`。不改变导航和 popup 策略；实例、文档关系与观察边界见[功能与平台差异](docs/功能与平台差异.md#原生导航诊断未发布候选)。
+
 iOS Git Pod `2.5.4` 修复旧版 WebKit 在关闭视频呈现时可能触发的闪退。Maven/JitPack 和鸿蒙私有 OHPM 使用 `2.5.3`，提供主文档 SSL 诊断。实际发布状态以各渠道回执为准。
 
 济世三端已使用正式远程依赖编译，Android、iOS 已安装；私库字节与真实安装已核对，用户设备行为另行验收。通用 HAR 消费及 macOS 上的正式 Maven / Git Pod 完整消费通过，旧网络失败记录保留；Linux 公开消费仍 deferred。`2.3.2` / `native-2.3.2` 仅有冻结 Tag / 候选且未完成正式发行，旧 Tag、制品和历史记录保持。

@@ -7,7 +7,7 @@ AGENTS.md[SG6S]: F:定义组件评审和 AOCI 会话与维护合同 | R:code:REA
 CHANGELOG.md[SV5S]: F:记录 WebView 各渠道版本的功能、兼容性与缺陷修复 | R:code:README.md,code:docs/功能与平台差异.md | A:- | S:2.5.4 仅为 iOS Git Pod 补丁，修复旧 WebKit 关闭原生媒体呈现时误调用 nil completion。
 GYWebView.podspec[FV7T]: F:声明 GYWebView 2.5.4 原生 Pod 的源码、构建参数和 Renderer 依赖 | R:code:ios/Sources/GYWebView.h,code:ios/Sources/GYWebView.m | A:GYWebView | S:通过 native-<版本> 标签分发，最低 iOS 15；保留 -ObjC 供 Kuikly 按类名加载。
 LICENSE[SS2M]: F:保留自有 WebView 源码的 Apache 2.0 许可 | R:- | A:- | S:-
-README.md[SG6S]: F:介绍三端安装、导航、桥接及注册方式 | R:code:docs/功能与平台差异.md,code:docs/接入指南.md | A:AppWebView,GYWebView,WebViewLoadError | S:Android 业务、具名通道和性能回传统一用注入接口，普通固定地址通道支持首段握手，原生定位要求文档起始注入。
+README.md[SG6S]: F:介绍三端安装、导航、桥接和可选原生诊断的接入边界 | R:code:docs/功能与平台差异.md,code:docs/接入指南.md | A:AppWebView,GYWebView,WebViewLoadError | S:新增导航诊断仍是未发布候选，必须新版 Renderer 主动订阅，不可由当前渠道版本推定。
 VALIDATION.md[SV4T]: F:保存旧 Kotlin/Native、CMP 与多渠道打包验收记录 | R:code:docs/远程闭合验收.md,code:docs/开发与验证.md | A:- | S:-
 build.gradle.kts[FV6T]: F:统一 KMP 插件、Maven 默认版本与发布 staging 目录 | R:code:webview-core/build.gradle.kts,code:webview-kuikly/build.gradle.kts | A:GROUP,VERSION | S:受管生产以 VERSION 参数指定版本，本版的无参默认值为 2.5.3。
 gradle.properties[FV3T]: F:配置 Gradle JVM、AndroidX 及非传递 R | R:- | A:- | S:-
@@ -28,10 +28,10 @@ settings.gradle.kts[FV5T]: F:配置 KMP 插件和 Maven 源，加载 WebView cor
 0.2.0-rc.9候选验收.md[SV4T]: F:保存 rc.9 的三端源码与测试、真 WKWebView 和原生回执候选证据 | R:code:docs/0.2.0-rc.9远程发布验收.md | A:- | S:-
 0.2.0-rc.9远程发布验收.md[SV4T]: F:记录 rc.9 的发布端归档与精确渠道回验结果 | R:code:docs/0.2.0-rc.9候选验收.md | A:- | S:-
 RC迁移说明.md[SV4T]: F:说明已移除 CMP 的历史消费者迁移、冻结候选和渠道边界 | R:code:docs/接入指南.md | A:- | S:-
-功能与平台差异.md[SU8M]: F:说明三端导航、桥接、权限、媒体生命周期和原生 SSL 错误差异 | R:code:docs/接入指南.md,code:docs/开发与验证.md,code:ios/Sources/GYWebView.m | A:- | S:Android 普通通道可直接握手；原生定位需要真实文档起始注册。ArkWeb 新窗口缺原始请求时取消；SSL 细分须有系统证据，旧 WebKit 关闭呈现须有可调用 block。
+功能与平台差异.md[SU8M]: F:说明三端导航、Bridge、权限、媒体及原生诊断的实际能力差异 | R:code:docs/接入指南.md,code:docs/开发与验证.md,code:ios/Sources/GYWebView.m | A:- | S:Android与ArkWeb后续URL回调仅候选归属；WKNavigation才精确绑定。诊断默认关闭且有量限，首个同步提交可能早于订阅；旧WebKit关闭媒体呈现须传可调用block。
 完整源码审查.md[SQ5S]: F:保存共享请求、平台 WebView 与 Kuikly 接线的历史逐文件审查和验证限制 | R:code:docs/功能与平台差异.md | A:- | S:-
-开发与验证.md[SV6M]: F:提供平台编译、相机权限和生命周期回归，以及各发布渠道证据 | R:code:docs/功能与平台差异.md,code:scripts/build.sh | A:- | S:-
-接入指南.md[SU8M]: F:说明三端请求、宿主权限、具名消息、Pod 及失败事件 | R:code:docs/功能与平台差异.md,code:ios/Sources/GYWebView.h,code:GYWebView.podspec | A:AppWebView,GYWebView,WebViewLoadError | S:Android 固定初始地址或未注册文档起始脚本的普通通道可直接握手；原生定位无实际注册则走内核定位。旧事件可缺 SSL 细分。
+开发与验证.md[SV6M]: F:提供组件编译、回归、原生诊断探针和各渠道证据边界 | R:code:docs/功能与平台差异.md,code:scripts/build.sh,code:ios/Tests/BooleanWireCheck.m | A:- | S:现行固定CI 8b3d38bf的component-run只编译，Android unit和iOS wire须单独执行；历史源码CI范围不代表当前运行。替身回归不代表SDK、制品消费或App真机验收。
+接入指南.md[SU8M]: F:说明三端请求、宿主权限、页面通道和可选诊断订阅接线 | R:code:docs/功能与平台差异.md,code:ios/Sources/GYWebView.h,code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebView.kt | A:AppWebView,GYWebView,subscribeDiagnostics | S:必须先注册新decoder再显式订阅；替换onEvent会撤销订阅。旧原生可能无命令回执，不可阻塞加载等回执。App负责实例到appViewId和商城会话的映射。
 早期页面通道候选验收.md[SU6T]: F:记录低权限 string bridge 及回复、会话 owner、导航代次和旧版本验收 | R:code:docs/接入指南.md | A:- | S:Boolean 回复不证明 H5 业务成功；宿主设握手超时
 远程闭合验收.md[SV5T]: F:保留旧版多渠道归档和消费者编译、链接验收证据 | R:code:docs/开发与验证.md | A:- | S:-
 
@@ -44,11 +44,11 @@ gradle-wrapper.properties[FV3T]: F:固定 Gradle 发行版及 Wrapper 存储路�
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ios/Sources/===
 GYWebView.h[LU8T]: F:声明 Kuikly WKWebView 原生入口和宿主文件选择 provider 合同 | R:code:ios/Sources/GYWebView.m | A:GYWebView,GYWebFileSelectionProvider | S:工厂不得捕获页面 owner；provider Main 单次回调，退回或文档撤销时归 owner 释放
-GYWebView.m[IU9L]: F:实现 WKWebView 导航、主框架 Bridge、脚本、媒体、文件与可分类加载失败事件 | R:code:ios/Sources/GYWebView.h,code:ios/Sources/GYWebViewScripts.inc,code:ios/Tests/BooleanWireCheck.m | A:GYWebView,hrv_callWithMethod,hrv_removeFromSuperview | S:主文档 HTTP 失败由 WebKit 渲染响应、撤销能力并保留事件。TLS 原因只从明确的 NSURLErrorDomain 错误码归类。导航与 Bridge 独立校验，代次隔离旧回执。导航、隐藏、释放关闭系统媒体呈现时传空操作 block，旧 WebKit 会误调用 nil。
+GYWebView.m[IU9L]: F:实现WKWebView导航、Bridge、媒体文件能力及可选原生诊断传输 | R:code:ios/Sources/GYWebView.h,code:ios/Sources/GYWebViewScripts.inc,code:ios/Tests/BooleanWireCheck.m | A:GYWebView,hrv_callWithMethod,hrv_removeFromSuperview | S:诊断仅显式订阅发送，替换onEvent即撤销；弱键WKNavigation保留同URL旧代次，HTTP response无token不补绑。主文档HTTP失败保留内核正文并撤权；关闭系统媒体呈现须用非空block。
 GYWebViewScripts.inc[IU6T]: F:提供由 Kotlin 生成的 WKWebView 注入脚本常量 | R:code:ios/generate-scripts.py,code:ios/Sources/GYWebView.m | A:- | S:以 Kotlin 源为准，生成物禁止手工维护
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ios/Tests/===
-BooleanWireCheck.m[TU6L]: F:用 WKWebView 验证 wire、导航、Bridge、媒体释放、HTTP 错误正文和 NSError 归类 | R:code:ios/Sources/GYWebView.m,code:ios/Tests/page-channel-server.py | A:- | S:PiP probe 强制调用非空 completion，并走生产移除入口验证媒体呈现仅关闭一次。HTTP 404/500 正文保留失败事件且隔离脚本。
+BooleanWireCheck.m[TU6L]: F:验证真实WebKit桥、导航、媒体释放、错误正文及诊断身份与订阅门禁 | R:code:ios/Sources/GYWebView.m,code:ios/Tests/page-channel-server.py | A:- | S:诊断probe用独立token验证同URL迟到提交归旧代次；该受控身份断言与真实网络及App设备验收分别报告。
 page-channel-server.py[TQ4T]: F:为真实 WKWebView 回归提供回环导航页面、混合资源及带正文的 HTTP 404/500 | R:code:ios/Tests/BooleanWireCheck.m | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ios/===
@@ -72,7 +72,7 @@ hvigor-config.json5[FV3T]: F:配置鸿蒙工程 Hvigor 模型与默认工具参�
 verify-har.sh[TV7T]: F:构建 API22 WebView HAR，执行源码与实际 HAR 合同并编译隔离消费者 | R:code:ohos/tests/contract.test.cjs,code:ohos/verification-consumer/build-profile.json5 | A:WEBVIEW_SYSTEM_ACTIONS_HAR | S:显式本地候选覆盖只用于本次验证，退出时恢复精确 Registry 配置
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ohos/tests/===
-contract.test.cjs[TU6L]: F:从 ArkTS 源码或 HAR 核对导航、Bridge、失败渲染、权限、窗口及 SSL 事件 | R:code:ohos/scripts/verify-har.sh,code:ohos/webview-native/src/main/ets/WebViewWire.ts | A:- | S:可见失败页撤权但保留内核渲染，真正隐藏才停止。证书兼容确认保持静默，拒绝时检查真实原因和错误码。
+contract.test.cjs[TU6L]: F:以源码或HAR执行ArkWeb导航、Bridge、窗口权限及可选诊断合同 | R:code:ohos/scripts/verify-har.sh,code:ohos/webview-native/src/main/ets/GYWebView.ets,code:ohos/webview-native/src/main/ets/WebViewWire.ts | A:- | S:ArkWeb系统接口使用替身，实际WindowPolicy源码参与；诊断检查默认关闭、替换回调撤销和同URL候选归属，不声称真机通过。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ohos/verification-consumer/AppScope/===
 app.json5[FV3T]: F:为独立 HAR consumer 声明单独应用标识与版本 | R:code:ohos/verification-consumer/build-profile.json5 | A:- | S:-
@@ -107,7 +107,7 @@ hvigorfile.ts[FV3T]: F:注册 WebViewNative HAR 模块任务 | R:code:ohos/hvigo
 oh-package.json5[FV6T]: F:声明私有 OHPM 2.5.3 的入口、元数据和 Renderer、窗口依赖 | R:code:ohos/webview-native/Index.ets | A:@gycrosskit/webview | S:Renderer ^2.29.1，System Actions 精确 1.0.2。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/ohos/webview-native/src/main/ets/===
-GYWebView.ets[IU9L]: F:管理 ArkWeb 导航、Bridge、媒体权限、全屏文件回执及失败事件发布 | R:code:ohos/webview-native/src/main/ets/WebViewComponent.ets,code:ohos/webview-native/src/main/ets/WebViewWire.ts,code:ohos/webview-native/src/main/ets/WebPermissionDialog.ets | A:GYWebView,fail,selectHostFiles,revokeHostFiles,windowPolicyController | S:可见失败页撤权和停媒体但保留内核渲染，隐藏时停止。新窗口缺原始请求而取消；代次隔离旧文件、权限和窗口回执。
+GYWebView.ets[IU9L]: F:管理ArkWeb导航、Bridge、媒体文件权限、窗口及可选原生诊断 | R:code:ohos/webview-native/src/main/ets/WebViewComponent.ets,code:ohos/webview-native/src/main/ets/WebViewWire.ts,code:ohos/webview-native/src/main/ets/WebPermissionDialog.ets | A:GYWebView,fail,selectHostFiles,revokeHostFiles,windowPolicyController | S:新窗口实际拒绝后才发诊断；主文档开始分配新ID，后续URL回调仅候选绑定。onEvent替换撤销订阅；每实例限8条每秒和128条总量，敏感页面无目标摘要。失败页保留内核绘制。
 OhosWebViewDataCleaner.ets[IU7T]: F:在 UI 线程清理默认 ArkWeb 资源缓存或网站数据 | R:code:ohos/webview-native/Index.ets | A:OhosWebViewDataCleaner.clearResourceCache,OhosWebViewDataCleaner.clearWebsiteData | S:只等待 Cookie 完成回调；缓存与 WebStorage 返回不代表持久化，已发出的清除无法撤销
 WebPermissionDialog.ets[AU5T]: F:构建由宿主文案和回调驱动的原生权限用途告知弹窗 | R:code:ohos/webview-native/src/main/ets/GYWebView.ets | A:createWebPermissionDialog | S:-
 WebViewComponent.ets[IU8T]: F:将组件请求映射到 ArkUI Web 属性、主文档网络错误和证书错误事件 | R:code:ohos/webview-native/src/main/ets/GYWebView.ets,code:ohos/webview-native/src/main/ets/WebViewWire.ts | A:createGYWebView | S:回调复核 render token；只对当前实例应用证书兼容。主文档证书拒绝保留 ArkWeb 原错误码及细分原因。
@@ -160,10 +160,10 @@ FullscreenConsumer.kt[TU5T]: F:编译验证 Android 默认 WebView 及宿主全�
 WarmupConsumer.kt[TU4T]: F:探测 Android 底层 WebView 可由宿主调用 warmUp | R:code:verification-consumer/build.gradle.kts | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/verification-consumer/src/kuiklyComposeMain/kotlin/===
-ComposeApiConsumer.kt[TU5T]: F:编译验证 AppWebView、可见性、控制器和 PiP owner 公开接线 | R:code:verification-consumer/build.gradle.kts | A:- | S:-
+ComposeApiConsumer.kt[TU5T]: F:编译验证AppWebView、owner、PiP及显式诊断订阅的公开接线 | R:code:verification-consumer/build.gradle.kts,code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/AppWebView.kt | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/verification-consumer/src/kuiklyMain/kotlin/===
-ConsumeKuikly.kt[TU5T]: F:编译验证 Kuikly DSL 配置和宿主权限说明事件回执 | R:code:verification-consumer/build.gradle.kts | A:consumeKuikly | S:探针以 false 终结说明，不创建业务页面
+ConsumeKuikly.kt[TU5T]: F:编译验证raw Kuikly DSL、诊断订阅命令和权限说明回执 | R:code:verification-consumer/build.gradle.kts,code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebView.kt | A:consumeKuikly | S:探针以false终结权限说明，不创建业务页面。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/verification-consumer/src/pageChannelsKuiklyMain/kotlin/===
 PageChannelKuiklyProbe.kt[TU4T]: F:编译验证 raw GYWebView 的具名早期通道单次回复入口 | R:code:verification-consumer/src/pageChannelsMain/kotlin/PageChannelProbe.kt | A:- | S:-
@@ -194,7 +194,7 @@ verify.cjs[TU5T]: F:运行生产早期脚本 wrapper，验证信任规则与文�
 verify.sh[TV6T]: F:通过生产生成器输出真实脚本，再运行 Node 早期脚本回归 | R:code:verification/early-scripts/verify.cjs,code:verification/early-scripts/page-messages.cjs | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/verification/kuikly-lifecycle/===
-verify.py[TU6M]: F:编译生产 AppWebView 并用 Compose/Renderer 替身验证 owner、PiP、请求去重和销毁 | R:code:webview-kuikly/build.gradle.kts | A:- | S:-
+verify.py[TU6M]: F:编译生产AppWebView并用Renderer替身验证事件顺序、owner、去重和释放 | R:code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/AppWebView.kt | A:- | S:初次onEvent须先于宿主扩展入口，以允许其排队订阅诊断；替身结果不证明真实Renderer loaded队列时序。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/verification/native-ios/===
 CreateMovie.swift[TU4T]: F:生成 iOS wire 运行时所需的小尺寸 MOV 捕获样例 | R:code:scripts/verify-ios-wire.sh | A:- | S:-
@@ -221,7 +221,7 @@ AndroidAppWebViewWarmup.kt[IU7T]: F:用 application context 触发 AndroidX WebK
 AndroidDefaultWebFullscreenControls.kt[AU6S]: F:渲染默认原生全屏的返回、播放、进度和时间控件 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebFullscreenHost.kt | A:AndroidDefaultWebFullscreenControls | S:进度只展示，不提供拖动 seek
 AndroidDocumentStartScripts.kt[IU7T]: F:解析 AndroidX WebKit 文档起始脚本注册器及移除句柄 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidEarlyScriptInstaller.kt | A:AndroidDocumentStartScripts.resolve | S:明确检查 UI 线程、能力支持和只移除一次
 AndroidEarlyScriptInstaller.kt[IU8S]: F:安装 Android 性能收信、主文档启动脚本并管理实例释放 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidDocumentStartScripts.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AppWebBridge.kt | A:AndroidEarlyScriptInstaller.install,AndroidEarlyScriptInstaller.remove,AndroidEarlyScriptInstaller.pageChannelToken,AndroidEarlyScriptInstaller.injectPerformanceScript | S:受限通道 token 只在全部文档起始注册成功后按同一 WebView 键发布，兼容旧构造入口；撤销先摘接口和 token 再清脚本。
-AndroidPopupRouter.kt[IU8S]: F:解读 Android 临时 popup 的真实目标与触发策略并交还宿主 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebCapabilities.kt | A:AndroidPopupRouter.createWindow,AndroidPopupRouter.release | S:只解析目标，不提交临时网路请求；POST body 不可用时不替换成 GET
+AndroidPopupRouter.kt[IU8S]: F:按真实popup目标和方法路由到父实例并观察最终动作 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebCapabilities.kt | A:AndroidPopupRouter.createWindow,AndroidPopupRouter.release,onDiagnostic | S:不提交临时网络请求，无法取得POST body时不偷换GET；诊断在临时窗口关闭后调用且异常不阻断释放。
 AndroidWebCapabilities.kt[IU8S]: F:集中路由 Android WebView 定位、媒体、文件权限与 owner 生命周期 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebFileChooserController.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebPermissionController.kt | A:AndroidWebCapabilities.release,AndroidWebCapabilities.pause | S:保留属于同 owner 的系统 picker 等待，释放时撤销迟回执权限
 AndroidWebFileChooserController.kt[IU8S]: F:校验可信文档后将文件选择与捕获交给宿主，管理结果和释放 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebFilePicker.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebPermissionController.kt | A:AndroidWebFileChooserController.show,AndroidWebFileChooserController.release | S:已交付文件 lease 维持到文档撤销；迟到或无效结果及时释放
 AndroidWebFilePicker.kt[LU7T]: F:定义 Android 宿主 picker、结果文件元数据和取消闭包 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebFileChooserController.kt | A:AndroidWebFilePicker,AndroidWebFilePickerResult | S:-
@@ -234,7 +234,7 @@ AndroidWebViewConfig.kt[IU8S]: F:将公共 WebView 请求映射到 Android View�
 AndroidWebViewDataCleaner.kt[IU7T]: F:清理 Android 进程共享资源缓存或网站数据，等待 Cookie 删除与 flush | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/WebViewSettings.android.kt | A:AndroidWebViewDataCleaner.clearResourceCache,AndroidWebViewDataCleaner.clearWebsiteData | S:只保存应用 Context；普通清理保留 Cookie 和 WebStorage，取消不撤销已发出的删除
 AppWebBridge.kt[IN9M]: F:管理 Android 应用桥接、具名消息和一次性回复 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidEarlyScriptInstaller.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewPageMessages.kt | A:AndroidPageMessageChannels,installAppWebBridge,removeAppWebBridge,hasAppWebBridge | S:普通通道缺少真实启动注册仍可直接握手。原生定位须经启动脚本，旧构造函数复用同实例注册 token；回调在 UI 线程按当前归属验证，重复导航撤销。
 AppWebChromeClient.kt[IU6T]: F:接收 Android 原生加载进度和标题事件，并核对活跃 View | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AppWebViewClient.kt | A:- | S:-
-AppWebViewClient.kt[IU9S]: F:处理 Android 主框架加载、首帧、HTTP 与网络错误、证书回调和渲染进程退出 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebRequestPolicy.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/WebViewErrorHelper.kt | A:AppWebViewClient | S:已开始的主文档 HTTP 错误随该次导航结束或新开始回收，早到错误只绑定同 URL。拒绝的证书回调仅由同 URL 主帧资源错误码 0 确认，兼容放行不入缓存。
+AppWebViewClient.kt[IU9S]: F:处理Android主文档加载、首内容来源、HTTP网络证书错误和进程退出 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebRequestPolicy.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/WebViewErrorHelper.kt | A:AppWebViewClient,onContentDiagnostic | S:首内容保留原Listener调用，通过独立观察器区分内核commit与结束回退。主文档HTTP错误在新开始回收；证书缓存只由同URL主帧资源错误码0确认。
 ComposeWebViewFileProvider.kt[IS4T]: F:为 WebView 供给隔离的 Android FileProvider 类型 | R:code:webview-core/src/androidMain/AndroidManifest.xml | A:- | S:-
 WebViewDiagnostics.kt[IO7S]: F:按 WebView owner 记录创建、首帧、失败、释放和性能状态 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AppWebViewClient.kt | A:WebViewDiagnostics | S:以弱键追踪 View，防止持有已销毁实例；敏感诊断需要消隐
 WebViewErrorHelper.kt[IU6T]: F:把 Android 主帧资源、HTTP、证书及渲染异常归一为公共加载错误 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AppWebViewClient.kt | A:WebViewErrorHelper | S:Android 证书主错误码 0 是实际错误值，通用网络码 -11 只确认握手失败。
@@ -271,7 +271,7 @@ WebVideoState.kt[CU7T]: F:定义媒体状态与全屏文案，提供真实页面
 WebViewContent.kt[LU7T]: F:描述顶层 URL 与 HTML 内容、头、base 和历史地址 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewRequest.kt | A:WebViewContent.Url,WebViewContent.Html | S:追加头仅主文档；HTML 权限由 baseUrl 判定，historyUrl 不提升来源信任
 WebViewEarlyScripts.kt[CU8S]: F:生成带主框架及 Origin 门禁的早期 JS 并解析无业务数据的性能消息 | R:code:ios/generate-scripts.py,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidEarlyScriptInstaller.kt | A:earlyScriptSource,earlyScriptOriginRules,finishedScriptsAt,parseWebViewPerformanceMessage | S:document-start required 只随实际早期注册；每文档按 id 执行一次
 WebViewError.kt[LN7T]: F:定义跨平台主文档错误分类、可选 SSL 细分和原生错误快照 | R:- | A:WebViewLoadError,WebViewErrorKind,WebViewSslReason | S:细分仅表示平台明确给出的证据。原始描述不能承载用户文案。
-WebViewEvent.kt[LU8S]: F:定义公开网页事件及应用 Bridge 原文消息的边界 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewWire.kt | A:WebViewEvent,WebViewBridgeMessage,parseAppWebBridgeMessage | S:权限说明、设置提示与实际授予分别发事件；业务正文由宿主解释
+WebViewEvent.kt[LU8S]: F:定义公开网页、Bridge原文和可选原生诊断事件的边界 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewWire.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewDiagnostic.kt | A:WebViewEvent,WebViewBridgeMessage,parseAppWebBridgeMessage | S:Diagnostic属于默认关闭的显式订阅协议；宿主穷举sealed事件时须同步接线。业务正文仍由宿主解释，不能整体写入诊断日志。
 WebViewNativeGeolocation.kt[IU8M]: F:为可信 HTTPS Web 文档安装可选原生定位 JS 并解析请求和回执 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewEarlyScripts.kt,code:webview-core/src/commonTest/kotlin/io/github/gycrosskit/composewebview/NativeGeolocationTest.kt | A:withNativeGeolocation,parseNativeGeolocationRequest,nativeGeolocationPositionReply | S:只在 document-start 主文档替换浏览器 API，保留定位精度和原始时点
 WebViewNavigation.kt[LU6T]: F:定义导航 URL、主框架、用户动作、目标和处理决定 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewNavigationPolicy.kt | A:WebViewNavigationRequest,WebViewNavigationDecision,WebViewNavigationTarget | S:-
 WebViewNavigationPolicy.kt[LS9S]: F:定义目标来源、完整 URL、主框架规则与用户链接转发策略 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewNavigation.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewUrlRule.kt | A:WebViewNavigationOrigins,WebViewNavigationPolicy.allows,allowsActiveUserLink,shouldOpenSeparateUserLink | S:开放 HTTP(S) Origin 仍应用显式 URL 和拒绝规则，不依赖 Bridge 的可信来源
@@ -286,7 +286,8 @@ WebViewSnapshot.kt[DD6T]: F:提供网页标题、地址、进度、首屏、历�
 WebViewTitle.kt[CU6T]: F:删除控制和零宽占位并过滤网页 URL、域名、路径标题 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewSnapshot.kt | A:normalizedWebViewTitle,usableWebTitle | S:-
 WebViewTrustPolicy.kt[CS8S]: F:归一精确 HTTP(S) Origin 和明确域后缀，编译同一信任条件到 native JS | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewPolicy.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewSecurity.kt | A:WebViewTrustPolicy,isTrusted | S:精确来源包含端口；后缀要求域边界；URL 路径、query 和 fragment 不参与 Origin
 WebViewUrlRule.kt[LS7T]: F:定义前缀、关键词、正则及精确或后缀 host 的请求规则 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewNavigationPolicy.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewRequest.kt | A:WebViewUrlRule.matches | S:-
-WebViewWire.kt[EN9M]: F:编码与校验三端导航、权限、页面脚本、请求以及可细分的失败事件 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewRequest.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewEvent.kt | A:WebViewWire.encodeRequest,WebViewWire.decodeRequest,WebViewWire.decodeEvent | S:独立开放来源必须是显式 Boolean true。缺少或无法识别的 sslReason 只降级细分字段，保留主错误与原始码。
+WebViewWire.kt[EN9M]: F:编码校验三端请求及导航、权限、错误和原生诊断事件 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewRequest.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewEvent.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewDiagnostic.kt | A:WebViewWire.encodeRequest,WebViewWire.decodeRequest,WebViewWire.decodeEvent | S:未知type会拒绝；新原生必须等新Renderer订阅才发送diagnostic，不能依赖旧decoder补救。诊断枚举、ID和host由模型校验，SSL未来细分仅降级该字段。
+WebViewDiagnostic.kt[CO8T]: F:定义受控导航诊断模型、来源与归属枚举和分实例有界观察器 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewPolicy.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewWire.kt | A:WebViewDiagnostic,WebViewDiagnosticObserver | S:只有开始回调传入exact；缺原生身份的后续回调只标候选，popup无文档绑定。仅HTTP(S)安全scheme与host可输出，敏感页面消隐；每实例8条每秒且128条终身上限。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/webview-core/src/commonTest/kotlin/io/github/gycrosskit/composewebview/===
 NativeGeolocationTest.kt[TU5T]: F:验证定位适配的开关、可信 HTTPS、入参边界和精度时间回传 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewNativeGeolocation.kt | A:- | S:-
@@ -299,6 +300,7 @@ WebViewPageMessagesTest.kt[TN6T]: F:验证具名频道初始文档规范化、UR
 WebViewPolicyTest.kt[TS5S]: F:验证 app/page bridge、脚本主框架与初始来源的信任策略 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewPolicy.kt | A:- | S:-
 WebViewTrustPolicyTest.kt[TS5T]: F:验证 HTTP(S) 精确 Origin、IPv6、合法端口、后缀和 JS 信任门禁 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewTrustPolicy.kt | A:- | S:-
 WebViewWireTest.kt[TN6S]: F:验证请求与事件往返、严格布尔字段、来源和 SSL 细分的旧协议兼容性 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewWire.kt | A:- | S:旧事件和未来细分值都能保留 SSL 失败；原生证书错误码 0 往返时不得丢失。
+WebViewDiagnosticTest.kt[TO6T]: F:验证诊断wire、受控字段、同URL候选身份及实例限流 | R:code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewDiagnostic.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewWire.kt | A:- | S:测试刻意将旧回调只关联当前候选，不把URL相同当作已确认导航身份。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/webview-core/src/iosMain/kotlin/io/github/gycrosskit/composewebview/===
 IosWebViewDataCleaner.kt[IU7T]: F:在 Main 清理 WK 默认存储资源或全部站点数据，并等待系统完成 | R:- | A:IosWebViewDataCleaner.clearResourceCache,IosWebViewDataCleaner.clearWebsiteData | S:仅资源缓存时保留 Cookie；取消等待不能撤销已开始的清理
@@ -308,20 +310,20 @@ IosWebViewScripts.kt[IU8M]: F:提供 iOS WebKit 文件输入、桥、视频全�
 build.gradle.kts[FV6T]: F:配置原生目标和 Android WebKit/Renderer，发布 KuiklyCompose KMP 组件 | R:code:webview-core/build.gradle.kts,code:gradle/libs.versions.toml | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/===
-GYWebViewNative.kt[IU9L]: F:将 Kuikly 请求、命令、实例生命周期及回执映射到 Android WebView | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AppWebBridge.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidEarlyScriptInstaller.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebCapabilities.kt | A:GYWebViewNative.setProp,GYWebViewNative.call,GYWebViewNative.onDestroy | S:加载前安装应用接口并读取实际文档起始注册凭据，提交时分发业务 token 并补注入性能。失败文档保留原生绘制，能力按页面归属撤销。
+GYWebViewNative.kt[IU9L]: F:将Kuikly声明和命令映射到Android WebView并交付有界原生诊断 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AppWebBridge.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AppWebViewClient.kt,code:webview-core/src/commonMain/kotlin/io/github/gycrosskit/composewebview/WebViewDiagnostic.kt | A:GYWebViewNative.setProp,GYWebViewNative.call,GYWebViewNative.onDestroy | S:诊断默认关闭且onEvent替换即撤销；每实际WebView新建观察器。开始精确绑定随机代次，后续URL回调仅候选；诊断异常不打断业务。失败文档仍保留原生绘制。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/webview-kuikly/src/androidUnitTest/kotlin/io/github/gycrosskit/composewebview/kuikly/===
 AndroidFullscreenHostTest.kt[TU6M]: F:验证 Android 全屏视频容器、默认控件、owner 重入、镜像输入和清理 | R:code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidWebFullscreenHost.kt | A:- | S:-
 AndroidNativeLifecycleTest.kt[TU5T]: F:验证关闭 popup、释放 owner 后忽略 Android Chrome 和错误事件 | R:code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt | A:- | S:-
 AndroidPageChannelsNativeTest.kt[TN6S]: F:验证 Kuikly 具名通道早期握手、定位降级、隐藏、换页和停载后的回复归属 | R:code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt | A:- | S:模拟原生接口完成早期握手，页面有独立归属时隐藏仍可回复，归属离开后撤销。
-AndroidPostNavigationNativeTest.kt[TS6M]: F:验证 Android 公开导航的 GET 交接、受限 POST/弹窗与旧 owner 隔离 | R:code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt | A:- | S:-
-GYWebViewNativeTest.kt[TU6L]: F:验证 Android WebView 的 Bridge 注入、消息生命周期、证书兼容与失败页归属 | R:code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt | A:- | S:旧内核应注册 Bridge 且不报不支持；隐藏或停载检查本次文档 token 投递脚本，避免误匹配包装脚本。原生失败页撤权后仍可见。
+AndroidPostNavigationNativeTest.kt[TS6M]: F:验证GET交接、受限POST与popup最终动作及旧owner隔离 | R:code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt,code:webview-core/src/androidMain/kotlin/io/github/gycrosskit/composewebview/AndroidPopupRouter.kt | A:- | S:非GET弹窗诊断须对应实际取消，GET父提交诊断须对应真实loadUrl调用，迟回调不重复路由。
+GYWebViewNativeTest.kt[TU6L]: F:验证Android桥、文档生命周期、证书兼容和诊断订阅与首内容来源 | R:code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt | A:- | S:替换onEvent后旧订阅必须失效；同URL开始产生不同文档ID，结束回退标候选和独立来源。原生失败页撤权后仍可见。
 GYWebViewStopTest.kt[TU6M]: F:验证 stop、文件注入 lease、媒体权限、实际离页和同步重入隔离 | R:code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt | A:- | S:-
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/===
-AppWebView.kt[EU9T]: F:提供 KuiklyCompose 公共壳层，将 request、可见性、owner 和回执接到同一 raw 实例 | R:code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebView.kt,code:verification/kuikly-lifecycle/verify.py | A:AppWebView | S:使用当前回调消除重组 stale；退出后先断业务再释放 raw owner
+AppWebView.kt[EU9T]: F:提供KuiklyCompose壳层并统一请求、owner、可见性和事件 | R:code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebView.kt,code:verification/kuikly-lifecycle/verify.py | A:AppWebView | S:初次先注册事件再调用onViewUpdate，供宿主排队订阅；loaded队列可能晚于同步加载提交。重组读取最新callback，退出先断业务再释放owner。
 FullscreenVideoControls.kt[AU7S]: F:渲染 KuiklyCompose 全屏返回、播放和状态控件，轮询同文档镜像 | R:code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebView.kt | A:FullscreenPlayerOverlay,FullscreenVideoControls | S:原生可能丢弃离页的 JS 回执，等待有界，控件不创建第二视频 owner
-GYWebView.kt[EU9T]: F:提供 Kuikly raw WebView DSL、命令、原生事件和自定义 owner 属性 | R:code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/AppWebView.kt,code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt | A:GYWebView,GYWebViewAttr,GYWebViewEvent | S:导航和回复布尔只表原生受理；保持命令字符串和 wire 兼容
+GYWebView.kt[EU9S]: F:提供raw WebView DSL、原生命令、事件解码与可选诊断订阅 | R:code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/AppWebView.kt,code:webview-kuikly/src/androidMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebViewNative.kt | A:GYWebView,GYWebViewAttr,GYWebViewEvent,subscribeDiagnostics | S:新decoder建立后才显式订阅；旧原生可无订阅回执，不影响原有事件。命令经renderViewDidLoad执行，Boolean仅表示原生受理。
 
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/webview-kuikly/src/androidUnitTest/kotlin/android/webkit/===
 TestWebResourceError.kt[TN3T]: F:向 Android 测试提供可控数值码和固定描述的 WebResourceError | R:- | A:TestWebResourceError | S:声明在 android.webkit 以访问 SDK 基类构造。

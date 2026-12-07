@@ -36,9 +36,13 @@ open class AppWebViewClient(
         /** Chromium 已提交首个可绘制主文档；同一实例只由状态层消费第一次。 */
         fun onPageCommitVisible(url: String?) {}
 
+
         /** 主帧加载失败，错误已转换为平台无关的页面模型。 */
         fun onPageLoadFailed(error: WebViewLoadError)
     }
+
+    /** 只观察首内容来源，不改变已有 Listener ABI；true 表示实际内核 commit 回调。 */
+    var onContentDiagnostic: ((String?, Boolean) -> Unit)? = null
 
     /** 系统可能先报告错误再回调 onPageFinished，因此暂存到本轮主框架导航结束。 */
     private var pendingError: WebViewLoadError? = null
@@ -83,7 +87,7 @@ open class AppWebViewClient(
             pendingError = error
             dispatchFailure(error)
         } else {
-            dispatchCommitVisible(view, url)
+            dispatchCommitVisible(view, url, false)
             WebViewDiagnostics.pageFinished(view, url)
             listener.onPageLoadFinished(url)
         }
@@ -179,10 +183,11 @@ open class AppWebViewClient(
         listener.onPageLoadFailed(error)
     }
 
-    private fun dispatchCommitVisible(view: WebView, url: String?) {
+    private fun dispatchCommitVisible(view: WebView, url: String?, nativeCallback: Boolean = true) {
         if (commitVisibleDispatched) return
         commitVisibleDispatched = true
         WebViewDiagnostics.firstContentVisible(view, url)
         listener.onPageCommitVisible(url)
+        runCatching { onContentDiagnostic?.invoke(url, nativeCallback) }
     }
 }

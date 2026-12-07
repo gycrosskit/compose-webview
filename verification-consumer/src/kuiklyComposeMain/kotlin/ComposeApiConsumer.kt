@@ -9,6 +9,6 @@ import io.github.gycrosskit.composewebview.kuikly.AppWebView
   request, visible, Modifier,
   pageOwnerActive = true,
   pictureInPicturePageActive = true,
-  onViewUpdate = { it.getViewAttr().size(320f, 480f) },
+  onViewUpdate = { it.getViewAttr().size(320f, 480f); it.subscribeDiagnostics(true) },
  )
 }
