@@ -176,6 +176,12 @@ static BOOL GYRuleMatches(NSDictionary *rule, NSString *value) {
 @property(nonatomic, strong) WKWebView *webView;
 @property(nonatomic, copy) NSDictionary *request;
 @property(nonatomic, copy) KuiklyRenderCallback onEvent;
+@property(nonatomic, assign) BOOL diagnosticEventsEnabled;
+@property(nonatomic, copy) NSString *diagnosticInstanceId;
+@property(nonatomic, strong) NSMapTable<WKNavigation *, NSDictionary *> *diagnosticNavigations;
+@property(nonatomic, assign) NSUInteger diagnosticCount;
+@property(nonatomic, assign) NSUInteger diagnosticWindowCount;
+@property(nonatomic, assign) NSTimeInterval diagnosticWindow;
 @property(nonatomic, assign) BOOL pageVisible;
 @property(nonatomic, assign) BOOL sensitiveDiagnostics;
 @property(nonatomic, assign) BOOL pictureInPicturePageActive;
@@ -236,7 +242,7 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
 - (void)hrv_setPropWithKey:(NSString *)propKey propValue:(id)propValue {
     if (self.released) return;
     NSString *key = propKey; id value = propValue;
-    if ([key isEqual:@"onEvent"]) self.onEvent = value;
+    if ([key isEqual:@"onEvent"]) { self.diagnosticEventsEnabled = NO; self.onEvent = value; }
     else if ([key isEqual:@"pageOwnerActive"] || [key isEqual:@"visible"]) {
         BOOL owned = [self pageOwned], visible = self.pageVisible;
         if ([key isEqual:@"pageOwnerActive"]) self.pageOwnerActive = [value isKindOfClass:NSNumber.class] ? @([value boolValue]) : nil;
@@ -300,6 +306,31 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
 }
 - (BOOL)pageOwned { return self.pageOwnerActive ? self.pageOwnerActive.boolValue : self.pageVisible; }
 - (BOOL)canUsePageCapabilities { return !self.navigationFailed && [self pageOwned]; }
+- (void)bindDiagnosticNavigation:(WKNavigation *)navigation {
+    if (navigation && ![self.diagnosticNavigations objectForKey:navigation]) {
+        if (self.diagnosticNavigations.count >= 128) [self.diagnosticNavigations removeAllObjects];
+        [self.diagnosticNavigations setObject:@{@"navigationId": NSUUID.UUID.UUIDString, @"documentId": NSUUID.UUID.UUIDString} forKey:navigation];
+    }
+}
+- (void)diagnostic:(NSString *)action source:(NSString *)source navigation:(WKNavigation *)navigation url:(NSString *)url {
+    if (!self.diagnosticEventsEnabled || !self.onEvent || self.released || !self.diagnosticInstanceId || self.diagnosticCount >= 128) return;
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    if (now - self.diagnosticWindow >= 1 || now < self.diagnosticWindow) { self.diagnosticWindow = now; self.diagnosticWindowCount = 0; }
+    if (self.diagnosticWindowCount >= 8) return;
+    self.diagnosticCount++; self.diagnosticWindowCount++;
+    NSDictionary *ids = navigation ? [self.diagnosticNavigations objectForKey:navigation] : nil;
+    NSMutableDictionary *event = [@{@"type": @"diagnostic", @"instanceId": self.diagnosticInstanceId,
+        @"action": action, @"source": source, @"binding": ids ? @"EXACT" : @"UNKNOWN"} mutableCopy];
+    if (ids) [event addEntriesFromDictionary:ids];
+    NSDictionary *origin = self.sensitiveDiagnostics ? nil : GYOrigin(url);
+    if (origin) {
+        event[@"scheme"] = origin[@"scheme"];
+        NSString *host = origin[@"host"];
+        NSCharacterSet *safe = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyz0123456789.-"];
+        if (host.length > 0 && host.length <= 253 && [host rangeOfCharacterFromSet:safe.invertedSet].location == NSNotFound) event[@"host"] = host;
+    }
+    @try { [self emit:event]; } @catch (NSException *exception) { /* 诊断观察不得中断导航和清理。 */ }
+}
 - (void)emit:(NSDictionary *)event { if (!self.released && self.onEvent) self.onEvent(event); }
 - (void)fail:(NSString *)kind message:(NSString *)message url:(NSString *)url code:(NSNumber *)code {
     [self fail:kind message:message url:url code:code sslReason:nil];
@@ -537,6 +568,9 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
     configuration.allowsPictureInPictureMediaPlayback = YES;
     configuration.mediaTypesRequiringUserActionForPlayback = GYBool(settings, @"mediaPlaybackRequiresUserGesture", YES) ? WKAudiovisualMediaTypeAll : WKAudiovisualMediaTypeNone;
     self.webView = [[WKWebView alloc] initWithFrame:self.bounds configuration:configuration];
+    self.diagnosticInstanceId = NSUUID.UUID.UUIDString;
+    self.diagnosticNavigations = [NSMapTable weakToStrongObjectsMapTable];
+    self.diagnosticCount = 0; self.diagnosticWindowCount = 0; self.diagnosticWindow = 0;
     if (@available(iOS 16.4, *)) {
 #if DEBUG
         self.webView.inspectable = YES;
@@ -660,8 +694,10 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
         NSData *data = charset == kCFStringEncodingInvalidId ? nil :
             [content[@"html"] dataUsingEncoding:CFStringConvertEncodingToNSStringEncoding(charset) allowLossyConversion:NO];
         if (!data) { [self fail:@"LOAD_EXCEPTION" message:@"Unsupported HTML character encoding" url:GYString(content[@"baseUrl"]) code:nil]; return; }
-        [self.webView loadData:data MIMEType:GYString(content[@"mimeType"]) ?: @"text/html"
+        WKNavigation *navigation = [self.webView loadData:data MIMEType:GYString(content[@"mimeType"]) ?: @"text/html"
             characterEncodingName:encoding baseURL:baseURL];
+        [self bindDiagnosticNavigation:navigation];
+        [self diagnostic:@"LOAD_SUBMITTED" source:@"IOS_LOAD_DATA" navigation:navigation url:baseURL.absoluteString];
     }
     else {
         NSURL *url = [NSURL URLWithString:content[@"url"]];
@@ -673,7 +709,9 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
         NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:cache timeoutInterval:60];
         NSDictionary *headers = content[@"additionalHeaders"];
         for (NSString *key in headers) [request setValue:headers[key] forHTTPHeaderField:key];
-        [self.webView loadRequest:request];
+        WKNavigation *navigation = [self.webView loadRequest:request];
+        [self bindDiagnosticNavigation:navigation];
+        [self diagnostic:@"LOAD_SUBMITTED" source:@"IOS_LOAD_REQUEST" navigation:navigation url:url.absoluteString];
     }
 }
 - (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
@@ -712,6 +750,7 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
                 self.pageVisible && [self pageOwned]) {
                 [self emit:@{@"type": @"externalLinkRequested", @"url": url, @"isMainFrame": @YES,
                     @"hasUserGesture": @YES, @"target": popup ? @"NEW_WINDOW" : @"CURRENT_WINDOW"}];
+                if (popup && view == self.webView && !self.released) [self diagnostic:@"POPUP_CANCELLED" source:@"IOS_POPUP" navigation:nil url:url];
             }
             return;
         }
@@ -730,12 +769,21 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
         allow = view == self.webView && !self.released && self.callbackGeneration == generation + 1 && self.request == request;
     }
     decision(allow && !popup ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
-    if (allow && popup && view == self.webView && !self.released && self.callbackGeneration == generation && self.request == request &&
-        self.pageVisible && [self pageOwned]) [view loadRequest:action.request];
+    if (popup) {
+        if (allow && view == self.webView && !self.released && self.callbackGeneration == generation && self.request == request &&
+            self.pageVisible && [self pageOwned]) {
+            WKNavigation *navigation = [view loadRequest:action.request];
+            [self bindDiagnosticNavigation:navigation];
+            [self diagnostic:@"POPUP_PARENT_LOAD_SUBMITTED" source:@"IOS_POPUP" navigation:navigation url:url];
+        } else if (view == self.webView && !self.released) {
+            [self diagnostic:@"POPUP_CANCELLED" source:@"IOS_POPUP" navigation:nil url:url];
+        }
+    }
 }
 - (WKWebView *)webView:(WKWebView *)view createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)action windowFeatures:(WKWindowFeatures *)features { return nil; }
 - (void)webView:(WKWebView *)view didStartProvisionalNavigation:(WKNavigation *)navigation {
     if (view != self.webView) return;
+    [self bindDiagnosticNavigation:navigation];
     self.initialHtmlNavigation = NO;
     NSUInteger generation = ++self.callbackGeneration;
     NSArray *cancellations = [self takeFullscreenCancellations];
@@ -745,10 +793,16 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
     if (cancelPermission) cancelPermission();
     if (view != self.webView || self.released || self.callbackGeneration != generation) return;
     [self emit:@{@"type": @"pageStarted", @"url": view.URL.absoluteString ?: NSNull.null}];
+    if (view == self.webView && !self.released) [self diagnostic:@"DOCUMENT_STARTED" source:@"IOS_WK_START" navigation:navigation url:nil];
 }
-- (void)webView:(WKWebView *)view didCommitNavigation:(WKNavigation *)navigation { if (view == self.webView) [self emit:@{@"type": @"firstContentVisible", @"url": view.URL.absoluteString ?: NSNull.null}]; }
+- (void)webView:(WKWebView *)view didCommitNavigation:(WKNavigation *)navigation {
+    if (view != self.webView) return;
+    [self emit:@{@"type": @"firstContentVisible", @"url": view.URL.absoluteString ?: NSNull.null}];
+    if (view == self.webView && !self.released) [self diagnostic:@"CONTENT_COMMITTED" source:@"IOS_WK_COMMIT" navigation:navigation url:nil];
+}
 - (void)webView:(WKWebView *)view didFinishNavigation:(WKNavigation *)navigation {
-    if (view != self.webView || self.navigationFailed) return;
+    if (view != self.webView || self.released) return;
+    if (self.navigationFailed) { [self diagnostic:@"DOCUMENT_FINISHED" source:@"IOS_WK_FINISH" navigation:navigation url:nil]; return; }
     [self emit:@{@"type": @"pageFinished", @"url": view.URL.absoluteString ?: NSNull.null}];
     if (view != self.webView || self.released) return;
     [self history];
@@ -756,6 +810,7 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
     BOOL fileAllowed = GYBool(self.request[@"security"], @"fileChooserEnabled", NO) && [self trusted:view.URL.absoluteString];
     [view evaluateJavaScript:[NSString stringWithFormat:@"window.__COMPOSE_WEBVIEW_FILE_CHOOSER_ALLOWED__=%@;", fileAllowed ? @"true" : @"false"] completionHandler:nil];
     if (GYBool(self.request[@"settings"], @"javaScriptEnabled", NO)) for (NSDictionary *script in self.request[@"scripts"]) if ([script[@"injectionTime"] isEqual:@"DOCUMENT_FINISHED"] && (!GYBool(script, @"onlyForTrustedMainFrame", YES) || [self trusted:view.URL.absoluteString] || (GYBool(self.request[@"security"], @"pageBridgeEnabled", NO) && [self bridgeAllowed:view.URL.absoluteString]))) [view evaluateJavaScript:script[@"source"] completionHandler:nil];
+    if (view == self.webView && !self.released) [self diagnostic:@"DOCUMENT_FINISHED" source:@"IOS_WK_FINISH" navigation:navigation url:nil];
 }
 - (void)webView:(WKWebView *)view didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge
     completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition, NSURLCredential *))completionHandler {
@@ -771,7 +826,11 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
         completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, nil);
     }
 }
-- (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error { if (view == self.webView && !([error.domain isEqual:NSURLErrorDomain] && error.code == NSURLErrorCancelled)) [self fail:GYNavigationErrorKind(error) message:error.localizedDescription url:view.URL.absoluteString code:@(error.code) sslReason:GYNavigationSslReason(error)]; }
+- (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (view != self.webView) return;
+    if (!([error.domain isEqual:NSURLErrorDomain] && error.code == NSURLErrorCancelled)) [self fail:GYNavigationErrorKind(error) message:error.localizedDescription url:view.URL.absoluteString code:@(error.code) sslReason:GYNavigationSslReason(error)];
+    if (view == self.webView && !self.released) [self diagnostic:@"LOAD_FAILED" source:@"IOS_WK_ERROR" navigation:navigation url:nil];
+}
 - (void)webView:(WKWebView *)view didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error { [self webView:view didFailProvisionalNavigation:navigation withError:error]; }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)view { if (view == self.webView) [self fail:@"RENDER_PROCESS" message:@"WebKit process terminated" url:view.URL.absoluteString code:nil]; }
 - (void)webView:(WKWebView *)view decidePolicyForNavigationResponse:(WKNavigationResponse *)response decisionHandler:(void (^)(WKNavigationResponsePolicy))decision {
@@ -786,6 +845,7 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
     }
     // 错误正文由 WebKit 展示；记录失败的文档不能获得原生能力。
     decision(view == self.webView && !self.released ? WKNavigationResponsePolicyAllow : WKNavigationResponsePolicyCancel);
+    if (failed && view == self.webView && !self.released) [self diagnostic:@"LOAD_FAILED" source:@"IOS_HTTP_RESPONSE" navigation:nil url:http.URL.absoluteString];
 }
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270000
 - (void)webView:(WKWebView *)view requestGeolocationPermissionForOrigin:(WKSecurityOrigin *)origin initiatedByFrame:(WKFrameInfo *)frame decisionHandler:(void (^)(WKPermissionDecision))decision API_AVAILABLE(ios(27.0)) {
@@ -905,7 +965,13 @@ static id<GYWebFileSelectionProvider> (^GYFileSelectionFactory)(void);
     WKWebView *owner = self.webView;
     if (self.released) { if ([@[@"replyPageMessage", @"goBack", @"exitFullscreen", @"completePermissionExplanation"] containsObject:method] && callback) callback(@{@"result": @NO}); return; }
     id result = @NO;
-    if ([method isEqual:@"completePermissionExplanation"]) {
+    if ([method isEqual:@"subscribeDiagnostics"]) {
+        id enabled = GYObject(params)[@"enabled"];
+        if (self.onEvent && [enabled isKindOfClass:NSNumber.class] && CFGetTypeID((__bridge CFTypeRef)enabled) == CFBooleanGetTypeID()) {
+            self.diagnosticEventsEnabled = [enabled boolValue]; result = @YES;
+        }
+    }
+    else if ([method isEqual:@"completePermissionExplanation"]) {
         NSDictionary *value = GYObject(params);
         NSString *requestId = GYString(value[@"requestId"]);
         id accepted = value[@"accepted"];

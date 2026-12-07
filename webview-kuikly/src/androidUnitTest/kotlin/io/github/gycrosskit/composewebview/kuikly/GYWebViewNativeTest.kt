@@ -39,6 +39,35 @@ class GYWebViewNativeTest {
         ),
     )
 
+    @Test fun `diagnostic subscription preserves old renderer and labels fallback and same url candidates`() {
+        val native = GYWebViewNative(RuntimeEnvironment.getApplication())
+        val events = mutableListOf<Map<*, *>>()
+        native.setProp("onEvent", { raw: Any? -> events += raw as Map<*, *> } as KuiklyRenderCallback)
+        native.setProp("request", WebViewWire.encodeRequest(request))
+        val owner = native.getChildAt(0) as WebView
+        val client = Shadow.extract<RecordingWebView>(owner).webViewClient
+        client.onPageStarted(owner, owner.url, null)
+        client.onPageFinished(owner, owner.url)
+        assertTrue(events.none { it["type"] == "diagnostic" })
+        native.call("subscribeDiagnostics", """{"enabled":true}""", null)
+        client.onPageStarted(owner, owner.url, null)
+        val first = events.last { it["type"] == "diagnostic" }
+        client.onPageStarted(owner, owner.url, null)
+        val second = events.last { it["type"] == "diagnostic" }
+        assertNotEquals(first["documentId"], second["documentId"])
+        client.onPageFinished(owner, owner.url)
+        val fallback = events.single { it["source"] == "ANDROID_FINISH_FALLBACK" }
+        assertEquals("CANDIDATE", fallback["binding"])
+        assertEquals("EXACT", first["binding"])
+        assertFalse(fallback.containsKey("url"))
+        native.setProp("onEvent", { raw: Any? -> events += raw as Map<*, *> } as KuiklyRenderCallback)
+        val count = events.count { it["type"] == "diagnostic" }
+        client.onPageStarted(owner, owner.url, null)
+        client.onPageCommitVisible(owner, owner.url)
+        assertEquals(count, events.count { it["type"] == "diagnostic" })
+        native.onDestroy()
+    }
+
     @Test
     fun `certificate compatibility is explicit and old owners still cancel`() {
         for (verify in listOf(true, false)) {

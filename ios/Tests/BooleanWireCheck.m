@@ -124,6 +124,45 @@ static void CheckUserLinkRouting(void) {
     page.webView = nil;
 }
 
+static void CheckDiagnosticObservation(void) {
+    GYWebView *page = [[GYWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+    UserLinkView *view = [[UserLinkView alloc] initWithFrame:page.bounds configuration:[WKWebViewConfiguration new]];
+    page.webView = view;
+    page.diagnosticInstanceId = NSUUID.UUID.UUIDString;
+    page.diagnosticNavigations = [NSMapTable weakToStrongObjectsMapTable];
+    NSMutableArray *events = [NSMutableArray new];
+    page.onEvent = ^(id event) { if ([event[@"type"] isEqual:@"diagnostic"]) [events addObject:JSONRoundTrip(event)]; };
+    WKNavigation *old = (WKNavigation *)(id)[NSObject new], *current = (WKNavigation *)(id)[NSObject new];
+    [page webView:view didStartProvisionalNavigation:old];
+    Require(events.count == 0, @"Old Renderer must not receive unknown diagnostic event types");
+    [page hrv_callWithMethod:@"subscribeDiagnostics" params:@"{\"enabled\":true}" callback:^(id value) { RequireBoolean(value[@"result"], YES, @"Diagnostic subscription"); }];
+    [page webView:view didStartProvisionalNavigation:old];
+    NSDictionary *first = events.lastObject;
+    [page webView:view didStartProvisionalNavigation:current];
+    NSDictionary *second = events.lastObject;
+    Require(![first[@"documentId"] isEqual:second[@"documentId"]], @"Repeated URL must not collapse WKNavigation identities");
+    [page webView:view didCommitNavigation:old];
+    Require([events.lastObject[@"documentId"] isEqual:first[@"documentId"]] && [events.lastObject[@"binding"] isEqual:@"EXACT"],
+        @"Late commit must retain the old native WKNavigation identity");
+    Require(events.lastObject[@"url"] == nil && events.lastObject[@"host"] == nil, @"Late navigation callback cannot use the current WebView URL");
+    [page diagnostic:@"POPUP_PARENT_LOAD_SUBMITTED" source:@"IOS_POPUP" navigation:nil url:@"https://shop.test/pay?token=secret#secret"];
+    Require([events.lastObject[@"binding"] isEqual:@"UNKNOWN"] && [events.lastObject[@"host"] isEqual:@"shop.test"] && events.lastObject[@"url"] == nil,
+        @"Nil native navigation must remain unknown and summary must omit the sensitive URL");
+    page.sensitiveDiagnostics = YES;
+    [page diagnostic:@"LOAD_FAILED" source:@"IOS_HTTP_RESPONSE" navigation:nil url:@"https://shop.test/pay?token=secret"];
+    Require(events.lastObject[@"host"] == nil && events.lastObject[@"scheme"] == nil, @"Sensitive diagnostics must omit target summary");
+    NSUInteger bounded = events.count;
+    for (NSUInteger i = 0; i < 140; i++) [page diagnostic:@"LOAD_FAILED" source:@"IOS_WK_ERROR" navigation:old url:nil];
+    Require(events.count <= 8 && events.count >= bounded, @"One instance must enforce burst limit");
+    for (NSUInteger i = 0; i < 140; i++) { page.diagnosticWindow = 0; [page diagnostic:@"LOAD_FAILED" source:@"IOS_WK_ERROR" navigation:old url:nil]; }
+    Require(events.count == 128, @"One instance must enforce lifetime limit");
+    [page hrv_setPropWithKey:@"onEvent" propValue:^(id event) { if ([event[@"type"] isEqual:@"diagnostic"]) [events addObject:event]; }];
+    page.diagnosticCount = 0; page.diagnosticWindow = 0;
+    [page webView:view didCommitNavigation:old];
+    Require(events.count == 128, @"Unsubscribed Renderer must receive no new event types");
+    page.webView = nil; page.onEvent = nil;
+}
+
 @interface MediaMessage : WKScriptMessage
 @property(nonatomic, strong) WKWebView *webView;
 @property(nonatomic, copy) NSString *name;
@@ -1662,6 +1701,7 @@ static void Check(void) {
     CheckNativeCommandCancellation(historyRequest, otherHistoryURL);
     CheckNavigationOwnerReplacement(pageRequest);
     CheckUserLinkRouting();
+    CheckDiagnosticObservation();
     [page hrv_removeFromSuperview];
     __block BOOL destroyedReply = NO;
     [page hrv_callWithMethod:@"replyPageMessage" params:hiddenReply callback:^(id value) { RequireBoolean(value[@"result"], NO, @"Destroyed owner reply"); destroyedReply = YES; }];

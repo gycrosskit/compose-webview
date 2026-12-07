@@ -7,6 +7,7 @@ import io.github.gycrosskit.composewebview.kuikly.GYWebView
 fun ViewContainer<*, *>.consumeKuikly() {
     GYWebView {
         val webView = this
+        subscribeDiagnostics(true)
         attr {
             pageOwnerActive(true)
             pictureInPicturePageActive(true)

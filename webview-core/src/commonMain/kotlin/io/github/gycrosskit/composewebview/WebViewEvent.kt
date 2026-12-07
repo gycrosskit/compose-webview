@@ -21,6 +21,8 @@ fun parseAppWebBridgeMessage(raw: String): WebViewBridgeMessage? {
 
 /** 网页组件向 UI/业务连接层发布的中立事件。 */
 sealed interface WebViewEvent {
+    /** 组件原生观察，仅在 Renderer 显式订阅后交付。 */
+    data class Diagnostic(val observation: WebViewDiagnostic) : WebViewEvent
     /**
      * 主文档/子框架导航观察事件，原生已同步作出决定。
      * @property request 原始导航请求。

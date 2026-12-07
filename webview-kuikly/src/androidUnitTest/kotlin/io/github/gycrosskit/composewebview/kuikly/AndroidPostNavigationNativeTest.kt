@@ -180,6 +180,8 @@ class AndroidPostNavigationNativeTest {
             assertTrue(router.createWindow(parent, true, Message.obtain(Handler(Looper.getMainLooper())).apply { obj = transport }))
             return requireNotNull(transport.webView).let { it to Shadow.extract<RecordingWebView>(it).webViewClient }
         }
+        val diagnostics = mutableListOf<WebViewDiagnosticAction>()
+        router.onDiagnostic = { action, _ -> diagnostics += action }
         val (post, postClient) = popup()
         postClient.onPageStarted(post, allowed, null)
         assertNull(shadowOf(parent).lastLoadedUrl)
@@ -190,12 +192,14 @@ class AndroidPostNavigationNativeTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf(WebViewNavigationRequest(allowed, true, true, WebViewNavigationTarget.NEW_WINDOW)), rejected)
         assertEquals(0, routes)
+        assertEquals(listOf(WebViewDiagnosticAction.POPUP_CANCELLED), diagnostics)
         assertNull(shadowOf(parent).lastLoadedUrl)
         val (get, getClient) = popup()
         assertNotNull(getClient.shouldInterceptRequest(get, resource(allowed, method = "GET")))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, routes)
         assertEquals(allowed, shadowOf(parent).lastLoadedUrl)
+        assertEquals(listOf(WebViewDiagnosticAction.POPUP_CANCELLED, WebViewDiagnosticAction.POPUP_PARENT_LOAD_SUBMITTED), diagnostics)
         getClient.shouldInterceptRequest(get, resource("https://page.test/late", method = "GET"))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, routes)

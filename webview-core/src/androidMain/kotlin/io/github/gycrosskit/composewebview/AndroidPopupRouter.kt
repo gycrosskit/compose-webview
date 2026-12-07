@@ -25,6 +25,8 @@ class AndroidPopupRouter(
 
     private val popups = mutableSetOf<WebView>()
     private val mainHandler = Handler(Looper.getMainLooper())
+    /** 仅观察实际最终动作，不参与路由决定。 */
+    var onDiagnostic: ((WebViewDiagnosticAction, String) -> Unit)? = null
 
     /** 接管 Chromium 临时弹窗并在当前页面路由，返回 false 表示拒绝；临时实例由 close/release 销毁。 */
     fun createWindow(parent: WebView, hasUserGesture: Boolean, resultMessage: Message): Boolean {
@@ -48,6 +50,7 @@ class AndroidPopupRouter(
             if (method != null && method != "GET") {
                 onNavigationBlocked(navigation)
                 close(popup)
+                runCatching { onDiagnostic?.invoke(WebViewDiagnosticAction.POPUP_CANCELLED, target) }
                 return
             }
             fun allowsPopup(request: WebViewRequest): Boolean =
@@ -55,12 +58,14 @@ class AndroidPopupRouter(
                     (request.navigationPolicy.navigationOrigins == null || request.allowsActiveUserLink(navigation))
             val allowed = allowsPopup(current)
             val decision = onNavigation(navigation)
-            if (popup in popups && parent.isActiveAppWebView() && parent.isShown && allowed &&
-                allowsPopup(request()) && decision == WebViewNavigationDecision.ALLOW) {
+            val forwarded = popup in popups && parent.isActiveAppWebView() && parent.isShown && allowed &&
+                allowsPopup(request()) && decision == WebViewNavigationDecision.ALLOW
+            if (forwarded) {
                 parent.loadUrl(target)
             }
             // 宿主打开新页时可能同步隐藏父页，临时 WebView 仍由本次请求释放。
             close(popup)
+            runCatching { onDiagnostic?.invoke(if (forwarded) WebViewDiagnosticAction.POPUP_PARENT_LOAD_SUBMITTED else WebViewDiagnosticAction.POPUP_CANCELLED, target) }
         }
         popup = WebView(parent.context).apply {
             WebViewDiagnostics.created(this, "popup", sensitiveDiagnostics = WebViewDiagnostics.isSensitive(parent))
