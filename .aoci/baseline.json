@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:49:25Z",
-  "updated_at": "2026-12-07T06:40:46Z",
+  "updated_at": "2026-12-07T06:44:44Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -53,9 +53,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "501ab0c790a2f516a220c37d35f9f0c4d8d1c3ead2cede8b73499c14b60e38d3",
-      "size": 61287,
-      "normalized_sha256": "501ab0c790a2f516a220c37d35f9f0c4d8d1c3ead2cede8b73499c14b60e38d3"
+      "sha256": "25e4ed97b9e217cab2e60f1d1b4c326243f208391b3feb925b3cbcc16ea78e9f",
+      "size": 61378,
+      "normalized_sha256": "25e4ed97b9e217cab2e60f1d1b4c326243f208391b3feb925b3cbcc16ea78e9f"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -143,9 +143,9 @@
     },
     "docs/开发与验证.md": {
       "role": "index",
-      "sha256": "117100bfc66291e5564a780a387d31f553a22aabb20dff2dd933ab48ede7927a",
-      "size": 33127,
-      "normalized_sha256": "117100bfc66291e5564a780a387d31f553a22aabb20dff2dd933ab48ede7927a"
+      "sha256": "9c1fccfd03631d1d5776217d4c126337038fb50f56a268d35127fdef458ce801",
+      "size": 33449,
+      "normalized_sha256": "9c1fccfd03631d1d5776217d4c126337038fb50f56a268d35127fdef458ce801"
     },
     "docs/接入指南.md": {
       "role": "index",
@@ -430,9 +430,9 @@
     },
     "ohos/webview-native/src/main/ets/GYWebView.ets": {
       "role": "index",
-      "sha256": "231253d73c8c288fce631c40fb78c51192dcefb2eaaefbaa3a4f8b3254a0ffee",
-      "size": 63419,
-      "normalized_sha256": "231253d73c8c288fce631c40fb78c51192dcefb2eaaefbaa3a4f8b3254a0ffee"
+      "sha256": "b2587869f049924a9e82555438bbef4347fcfefa84a4b170114453d9b3ae36f7",
+      "size": 63434,
+      "normalized_sha256": "b2587869f049924a9e82555438bbef4347fcfefa84a4b170114453d9b3ae36f7"
     },
     "ohos/webview-native/src/main/ets/OhosWebViewDataCleaner.ets": {
       "role": "index",

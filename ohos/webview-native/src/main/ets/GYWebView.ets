@@ -331,7 +331,7 @@ export class GYWebView extends KuiklyRenderBaseView {
         this.controller.loadUrl(content.url || '', headers);
       }
       this.loadSubmitted = true;
-      this.diagnostic('LOAD_SUBMITTED', 'OHOS_LOAD', content.type === 'url' ? content.url : content.baseUrl, false, false);
+      this.diagnostic('LOAD_SUBMITTED', 'OHOS_LOAD', (content.type === 'url' ? content.url : content.baseUrl) ?? undefined, false, false);
     } catch (_) { this.loadingRequest = false; this.pendingHtmlNavigation = false; this.fail('LOAD_EXCEPTION', 'ArkWeb load failed'); }
   }
 

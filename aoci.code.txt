@@ -30,7 +30,7 @@ settings.gradle.kts[FV5T]: F:配置 KMP 插件和 Maven 源，加载 WebView cor
 RC迁移说明.md[SV4T]: F:说明已移除 CMP 的历史消费者迁移、冻结候选和渠道边界 | R:code:docs/接入指南.md | A:- | S:-
 功能与平台差异.md[SU8M]: F:说明三端导航、Bridge、权限、媒体及原生诊断的实际能力差异 | R:code:docs/接入指南.md,code:docs/开发与验证.md,code:ios/Sources/GYWebView.m | A:- | S:Android与ArkWeb后续URL回调仅候选归属；WKNavigation才精确绑定。诊断默认关闭且有量限，首个同步提交可能早于订阅；旧WebKit关闭媒体呈现须传可调用block。
 完整源码审查.md[SQ5S]: F:保存共享请求、平台 WebView 与 Kuikly 接线的历史逐文件审查和验证限制 | R:code:docs/功能与平台差异.md | A:- | S:-
-开发与验证.md[SV6M]: F:提供组件编译、回归、原生诊断探针和各渠道证据边界 | R:code:docs/功能与平台差异.md,code:scripts/build.sh,code:ios/Tests/BooleanWireCheck.m | A:- | S:源码转译和SDK替身回归不代表三端SDK编译、原生WebKit、制品消费或App真机验收。
+开发与验证.md[SV6M]: F:提供组件编译、回归、原生诊断探针和各渠道证据边界 | R:code:docs/功能与平台差异.md,code:scripts/build.sh,code:ios/Tests/BooleanWireCheck.m | A:- | S:现行固定CI 8b3d38bf的component-run只编译，Android unit和iOS wire须单独执行；历史源码CI范围不代表当前运行。替身回归不代表SDK、制品消费或App真机验收。
 接入指南.md[SU8M]: F:说明三端请求、宿主权限、页面通道和可选诊断订阅接线 | R:code:docs/功能与平台差异.md,code:ios/Sources/GYWebView.h,code:webview-kuikly/src/commonMain/kotlin/io/github/gycrosskit/composewebview/kuikly/GYWebView.kt | A:AppWebView,GYWebView,subscribeDiagnostics | S:必须先注册新decoder再显式订阅；替换onEvent会撤销订阅。旧原生可能无命令回执，不可阻塞加载等回执。App负责实例到appViewId和商城会话的映射。
 早期页面通道候选验收.md[SU6T]: F:记录低权限 string bridge 及回复、会话 owner、导航代次和旧版本验收 | R:code:docs/接入指南.md | A:- | S:Boolean 回复不证明 H5 业务成功；宿主设握手超时
 远程闭合验收.md[SV5T]: F:保留旧版多渠道归档和消费者编译、链接验收证据 | R:code:docs/开发与验证.md | A:- | S:-
