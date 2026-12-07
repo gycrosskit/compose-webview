@@ -15,6 +15,11 @@ class GYWebView : DeclarativeBaseView<GYWebViewAttr, GYWebViewEvent>() {
     override fun createAttr() = GYWebViewAttr()
     override fun createEvent() = GYWebViewEvent()
 
+    /** 显式订阅本版本诊断协议；先注册新版 onEvent。旧原生不产生诊断，不能把缺少回执认作已订阅。 */
+    fun subscribeDiagnostics(enabled: Boolean, callback: (Boolean) -> Unit = {}) {
+        command("subscribeDiagnostics", JSONObject().put("enabled", enabled).toString()) { callback(it as? Boolean ?: false) }
+    }
+
     /** 原生 View 加载后刷新当前页面；首次加载失败由平台重放声明式输入。 */
     fun reload() = command("reload")
     /** 原生 View 加载后停止加载，并由平台撤销本次异步能力请求。 */

@@ -30,6 +30,8 @@ class GYWebViewNative @JvmOverloads constructor(
 ) : FrameLayout(context), IKuiklyRenderViewExport {
     @Volatile private var request: WebViewRequest? = null
     private var onEvent: KuiklyRenderCallback? = null
+    private var diagnosticEventsEnabled = false
+    private var diagnosticObserver: WebViewDiagnosticObserver? = null
     private var webView: WebView? = null
     private var sensitiveDiagnostics = false
     private var destroyed = false
@@ -100,7 +102,7 @@ class GYWebViewNative @JvmOverloads constructor(
             updatePageState(wasActive)
             true
         }
-        "onEvent" -> { onEvent = propValue as? KuiklyRenderCallback; true }
+        "onEvent" -> { diagnosticEventsEnabled = false; onEvent = propValue as? KuiklyRenderCallback; true }
         else -> super<IKuiklyRenderViewExport>.setProp(propKey, propValue)
     }
 
@@ -142,6 +144,10 @@ class GYWebViewNative @JvmOverloads constructor(
     override fun call(method: String, params: String?, callback: KuiklyRenderCallback?): Any? {
         val owner = webView?.takeUnless { destroyed || crashed }
         val result: Any? = when (method) {
+            "subscribeDiagnostics" -> {
+                val enabled = runCatching { JSONObject(params ?: "{}").opt("enabled") as? Boolean }.getOrNull()
+                if (!destroyed && enabled != null && onEvent != null) { diagnosticEventsEnabled = enabled; true } else false
+            }
             "reload" -> {
                 owner?.let { capabilities?.cancelGeolocation(it) }
                 if (crashed || request?.pageMessageChannels?.isNotEmpty() == true) { val current = request; releaseWebView(); if (current != null) createWebView(current) }
@@ -211,6 +217,7 @@ class GYWebViewNative @JvmOverloads constructor(
         appBridgeUnsupportedReported = false
         val owner = WebView(context)
         webView = owner
+        diagnosticObserver = WebViewDiagnosticObserver(UUID.randomUUID().toString())
         WebViewDiagnostics.created(owner, "kuikly", sensitiveDiagnostics = sensitiveDiagnostics)
         val hostActivity = context.findComponentActivity()
         capabilities = hostActivity?.let {
@@ -222,25 +229,31 @@ class GYWebViewNative @JvmOverloads constructor(
         popupRouter = AndroidPopupRouter({ requireNotNull(request) }, { emit(WebViewEvent.Navigation(it, true)) }) { navigation ->
             if (route(navigation, eligibleUserLink = true)) WebViewNavigationDecision.BLOCK else WebViewNavigationDecision.ALLOW
         }
+        popupRouter?.onDiagnostic = { action, url ->
+            if (owner === webView && !destroyed) diagnostic(action, WebViewDiagnosticSource.ANDROID_POPUP, url)
+        }
         owner.applyWebViewConfig(current.settings, owner.settings.userAgentString, resources.configuration.fontScale,
             resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES, Color.TRANSPARENT)
         owner.settings.setGeolocationEnabled(current.security.geolocationEnabled)
         owner.webViewClient = object : AppWebViewClient(object : AppWebViewClient.Listener {
             override fun onPageLoadStarted(url: String?) { if (owner !== webView || destroyed) return;
                 mainDocumentFailed = false
+                diagnosticObserver?.started(UUID.randomUUID().toString(), UUID.randomUUID().toString())
                 pageMessageChannels?.onPageStarted(url)
                 exitFullscreen()
                 initialHtmlNavigation = false
                 finishedScriptsInjected = false
                 discardEarlyBridgeMessages = !ownerActive
                 callbackGeneration++; documentToken = UUID.randomUUID().toString()
+                val diagnosticGeneration = callbackGeneration
                 val oldCapabilities = capabilities
                 val oldPopupRouter = popupRouter
                 oldCapabilities?.release(owner)
                 oldPopupRouter?.release()
                 if (owner !== webView || destroyed) return
-                emit(WebViewEvent.PageStarted(url)); history(owner) }
-            override fun onPageLoadFinished(url: String?) { if (owner !== webView || destroyed) return; emit(WebViewEvent.PageFinished(url)); history(owner) }
+                emit(WebViewEvent.PageStarted(url)); history(owner)
+                if (owner === webView && !destroyed && callbackGeneration == diagnosticGeneration) diagnostic(WebViewDiagnosticAction.DOCUMENT_STARTED, WebViewDiagnosticSource.ANDROID_PAGE_STARTED, url, true) }
+            override fun onPageLoadFinished(url: String?) { if (owner !== webView || destroyed) return; emit(WebViewEvent.PageFinished(url)); history(owner); if (owner === webView && !destroyed) diagnostic(WebViewDiagnosticAction.DOCUMENT_FINISHED, WebViewDiagnosticSource.ANDROID_PAGE_FINISHED, url) }
             override fun onPageCommitVisible(url: String?) { if (owner !== webView || destroyed) return; emit(WebViewEvent.FirstContentVisible(url)) }
             override fun onPageLoadFailed(error: WebViewLoadError) {
                 if (owner !== webView || destroyed) return
@@ -252,8 +265,15 @@ class GYWebViewNative @JvmOverloads constructor(
                     capabilities?.release(owner)
                 }
                 emit(WebViewEvent.LoadFailed(error))
+                if (owner === webView && !destroyed) diagnostic(WebViewDiagnosticAction.LOAD_FAILED, WebViewDiagnosticSource.ANDROID_LOAD_ERROR, error.url)
             }
         }, isOwner = { it === owner && owner === webView && !destroyed }) {
+            init {
+                onContentDiagnostic = { url, nativeCallback ->
+                    if (owner === webView && !destroyed) diagnostic(WebViewDiagnosticAction.CONTENT_COMMITTED,
+                        if (nativeCallback) WebViewDiagnosticSource.ANDROID_COMMIT_VISIBLE else WebViewDiagnosticSource.ANDROID_FINISH_FALLBACK, url)
+                }
+            }
             override val verifyServerCertificate: Boolean
                 get() = request?.settings?.verifyServerCertificate != false
             override fun shouldOverrideUrlLoading(view: WebView, navigation: WebResourceRequest): Boolean =
@@ -385,6 +405,12 @@ class GYWebViewNative @JvmOverloads constructor(
     private fun bridgeTokenScript(deliver: Boolean): String =
         "window.__GY_WEBVIEW_DOCUMENT_TOKEN__ = ${JSONObject.quote(documentToken)};" +
             "if(typeof window.__GY_WEBVIEW_BRIDGE_TOKEN_READY__==='function')window.__GY_WEBVIEW_BRIDGE_TOKEN_READY__($deliver);"
+
+    private fun diagnostic(action: WebViewDiagnosticAction, source: WebViewDiagnosticSource, url: String?, exact: Boolean = false) {
+        if (!diagnosticEventsEnabled || onEvent == null || destroyed) return
+        diagnosticObserver?.observe(action, source, android.os.SystemClock.elapsedRealtime(), url, sensitiveDiagnostics, exact)
+            ?.let { runCatching { onEvent?.invoke(WebViewWire.eventValues(WebViewEvent.Diagnostic(it))) } }
+    }
 
     private fun emit(event: WebViewEvent) { if (!destroyed && pageOwnerActive != false) onEvent?.invoke(WebViewWire.eventValues(event)) }
 

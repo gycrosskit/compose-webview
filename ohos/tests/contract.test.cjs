@@ -643,6 +643,36 @@ const requestForNavigation = (value, gesture = true, method = 'GET', redirect = 
     };
     GYWebView.prototype.revokeHostFiles = function() { this.hostRevocations = (this.hostRevocations || 0) + 1; };
   }
+  {
+    const observed = new GYWebView(); const observations = [];
+    observed.setProp('onEvent', event => observations.push(event));
+    observed.setProp('request', encoded(standard)); observed.onControllerAttached();
+    observed.onPageBegin('https://trusted.test/same?token=secret');
+    assert.equal(observations.filter(event => event.type === 'diagnostic').length, 0, 'old Renderer sees only old event types');
+    observed.call('subscribeDiagnostics', JSON.stringify({ enabled: true }), value => assert.equal(value.result, true));
+    observed.onPageBegin('https://trusted.test/same?token=secret');
+    const first = observations.at(-1);
+    observed.onPageBegin('https://trusted.test/same?token=secret');
+    const second = observations.at(-1);
+    assert.equal(first.binding, 'EXACT'); assert.notEqual(first.documentId, second.documentId);
+    observed.onPageVisible('https://trusted.test/same?token=secret');
+    const commit = observations.at(-1);
+    assert.equal(commit.source, 'OHOS_PAGE_VISIBLE'); assert.equal(commit.binding, 'CANDIDATE');
+    assert.equal(commit.host, 'trusted.test'); assert.equal(commit.url, undefined);
+    let refused = false;
+    observed.rejectNewWindow({ targetUrl: 'https://trusted.test/pay?token=secret', isUserTrigger: true,
+      handler: { setWebController(value) { assert.equal(value, null); refused = true; } } });
+    assert.equal(refused, true);
+    const popup = observations.find(event => event.action === 'POPUP_CANCELLED');
+    assert.equal(popup.source, 'OHOS_WINDOW_REJECTED'); assert.equal(popup.binding, 'UNKNOWN');
+    observed.fail('HTTP', 'sensitive text', undefined, 500);
+    assert.equal(observations.at(-1).source, 'OHOS_LOAD_ERROR');
+    assert.equal(JSON.stringify(observations.filter(event => event.type === 'diagnostic')).includes('secret'), false);
+    observed.setProp('onEvent', event => observations.push(event));
+    const count = observations.filter(event => event.type === 'diagnostic').length;
+    observed.onPageBegin('https://trusted.test/same');
+    assert.equal(observations.filter(event => event.type === 'diagnostic').length, count);
+  }
   const updatedPolicyView = new GYWebView();
   updatedPolicyView.setProp('request', encoded(standard));
   updatedPolicyView.onControllerAttached(); updatedPolicyView.onPageVisible('https://trusted.test/page');

@@ -161,7 +161,7 @@ fun main() {
     Runtime.compose(render)
     val view = Node.current as GYWebView
     val initial = Trace.values.toList()
-    check(initial.indexOf("host=configured") < initial.indexOf("onEvent"))
+    check(initial.indexOf("onEvent") < initial.indexOf("host=configured"))
     check(initial.indexOf("onEvent") < initial.indexOf("request=one"))
     check(initial.indexOf("pageOwnerActive=true") < initial.indexOf("visible=true"))
     check(initial.indexOf("pictureInPicturePageActive=true") < initial.indexOf("request=one"))

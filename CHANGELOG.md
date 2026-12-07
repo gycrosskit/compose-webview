@@ -1,5 +1,14 @@
 # 更新记录
 
+## 2.5.7
+
+状态：三端发布准备；Maven `2.5.7`、Git Pod `native-2.5.7` 和私有 OHPM `@gycrosskit/webview@2.5.7`（来源 `har-2.5.7`）分别等待本轮发布及精确消费确认，App 尚未升级。
+
+- 新增默认关闭的 `WebViewEvent.Diagnostic`，新版 Kuikly Renderer 注册 `onEvent` 后显式调用 `GYWebView.subscribeDiagnostics(true)`；替换回调撤销订阅，旧 Renderer 不收到新事件类型。
+- 三端交付实际主文档开始、首内容/提交、完成/失败及 popup 最终动作；iOS 按 `WKNavigation` 精确绑定，同 URL 的 URL-only 后续回调保留候选或未知归属。
+- 诊断仅输出受控字段与随机 ID，可选 HTTP(S) scheme/host；敏感页面省略目标摘要，每实例限制每秒 8 条、总计 128 条。加载、导航、popup 和业务行为保持原契约。
+- core、Kuikly、Pod、HAR 与当前消费默认版本统一为 `2.5.7`；Renderer 兼容范围和 SystemActions Native `1.0.2` 保持，三端消费与设备验收分别记录。
+
 ## 2.5.4
 
 - iOS Git Pod 在主框架导航、隐藏和释放时为 WebKit 的媒体呈现关闭 API 提供空操作 completion，修复旧版系统从视频页返回可能闪退的问题。

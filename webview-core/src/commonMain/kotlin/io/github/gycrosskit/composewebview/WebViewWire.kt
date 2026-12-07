@@ -100,6 +100,9 @@ object WebViewWire {
 
     /** 生成 Kuikly Native 回调字典；保留 null，时间单位为毫秒，消息正文不记录日志。 */
     fun eventValues(event: WebViewEvent): Map<String, Any?> = when (event) {
+        is WebViewEvent.Diagnostic -> with(event.observation) { mapOf("type" to "diagnostic", "instanceId" to instanceId,
+            "action" to action.name, "source" to source.name, "binding" to binding.name,
+            "navigationId" to navigationId, "documentId" to documentId, "scheme" to scheme, "host" to host) }
         is WebViewEvent.PageStarted -> mapOf("type" to "pageStarted", "url" to event.url)
         is WebViewEvent.FirstContentVisible -> mapOf("type" to "firstContentVisible", "url" to event.url)
         is WebViewEvent.PageFinished -> mapOf("type" to "pageFinished", "url" to event.url)
@@ -123,6 +126,10 @@ object WebViewWire {
     fun decodeEvent(raw: String): WebViewEvent {
         val value = Json.parseToJsonElement(raw).jsonObject
         return when (value.requiredString("type")) {
+            "diagnostic" -> WebViewEvent.Diagnostic(WebViewDiagnostic(value.requiredString("instanceId"),
+                enumValueOf(value.requiredString("action")), enumValueOf(value.requiredString("source")),
+                enumValueOf(value.requiredString("binding")), value.stringOrNull("navigationId"), value.stringOrNull("documentId"),
+                value.stringOrNull("scheme"), value.stringOrNull("host")))
             "pageStarted" -> WebViewEvent.PageStarted(value.stringOrNull("url"))
             "firstContentVisible" -> WebViewEvent.FirstContentVisible(value.stringOrNull("url"))
             "pageFinished" -> WebViewEvent.PageFinished(value.stringOrNull("url"))

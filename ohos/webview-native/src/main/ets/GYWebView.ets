@@ -21,6 +21,7 @@ export interface WebFileSelectionRequest {
   waitVisible: () => Promise<void>;
   authorizeCapture: (video: boolean) => Promise<boolean>;
 }
+interface DiagnosticSubscription { enabled: boolean; }
 interface EvalParams { script: string; }
 interface PageReplyParams { replyId: string; data: string; }
 interface PendingPageReply { nonce: string; channel: string; }
@@ -50,6 +51,8 @@ interface BridgeMessage { handlerName: string; data: string; }
  * @property capability 不支持的中立能力名。
  */
 export interface WebEvent {
+  instanceId?: string; navigationId?: string; documentId?: string; action?: string; source?: string; binding?: string;
+  scheme?: string; host?: string;
   type: string; url?: string; title?: string; progress?: number; canGoBack?: boolean; canGoForward?: boolean;
   handlerName?: string; data?: string; isFullscreen?: boolean; kind?: string; message?: string;
   errorCode?: number; httpStatus?: number; sslReason?: string; isMainFrame?: boolean; hasUserGesture?: boolean;
@@ -112,6 +115,13 @@ export class GYWebView extends KuiklyRenderBaseView {
   private bridgeVisibilityPending: boolean = false;
   private renderFailed: boolean = false;
   private eventCallback: KuiklyRenderCallback | null = null;
+  private diagnosticEventsEnabled: boolean = false;
+  private diagnosticInstanceId: string = util.generateRandomUUID(true);
+  private diagnosticNavigationId: string = '';
+  private diagnosticDocumentId: string = '';
+  private diagnosticCount: number = 0;
+  private diagnosticWindow: number = 0;
+  private diagnosticWindowCount: number = 0;
   private attached: boolean = false;
   private lifetime: CallbackLifetime = new CallbackLifetime();
   private pendingHtmlNavigation: boolean = false;
@@ -180,7 +190,7 @@ export class GYWebView extends KuiklyRenderBaseView {
 
   setProp(key: string, value: KRAny | KuiklyRenderCallback): boolean {
     if (this.lifetime.disposed) return true;
-    if (key === 'onEvent') { this.eventCallback = value as KuiklyRenderCallback; return true; }
+    if (key === 'onEvent') { this.diagnosticEventsEnabled = false; this.eventCallback = value as KuiklyRenderCallback; return true; }
     if (key === 'pageOwnerActive' || key === 'visible') {
       const wasOwned = this.pageOwned();
       const previousOwner = this.pageOwnerActive;
@@ -254,6 +264,9 @@ export class GYWebView extends KuiklyRenderBaseView {
     this.documentReady = false;
     this.bridgeVisibilityPending = false;
     this.controller = new webview.WebviewController();
+    this.diagnosticInstanceId = util.generateRandomUUID(true);
+    this.diagnosticNavigationId = ''; this.diagnosticDocumentId = '';
+    this.diagnosticCount = 0; this.diagnosticWindow = 0; this.diagnosticWindowCount = 0;
     this.request = null;
     this.pendingHtmlNavigation = false;
     this.loadingRequest = false;
@@ -318,6 +331,7 @@ export class GYWebView extends KuiklyRenderBaseView {
         this.controller.loadUrl(content.url || '', headers);
       }
       this.loadSubmitted = true;
+      this.diagnostic('LOAD_SUBMITTED', 'OHOS_LOAD', (content.type === 'url' ? content.url : content.baseUrl) ?? undefined, false, false);
     } catch (_) { this.loadingRequest = false; this.pendingHtmlNavigation = false; this.fail('LOAD_EXCEPTION', 'ArkWeb load failed'); }
   }
 
@@ -356,6 +370,7 @@ export class GYWebView extends KuiklyRenderBaseView {
     const ownerToken = this.renderToken;
     const current = this.request;
     event.handler.setWebController(null!);
+    if (controllerOwner === this.controller && this.isRenderActive(ownerToken)) this.diagnostic('POPUP_CANCELLED', 'OHOS_WINDOW_REJECTED', event.targetUrl, false, false);
     if (!this.isRenderActive(ownerToken) || this.request !== current || controllerOwner !== this.controller) return;
     this.emit({ type: 'navigation', url: event.targetUrl, isMainFrame: true, hasUserGesture: event.isUserTrigger,
       target: 'NEW_WINDOW', blocked: true });
@@ -397,6 +412,9 @@ export class GYWebView extends KuiklyRenderBaseView {
 
   /** 开始新文档并撤销上一文档能力请求/端口。 */
   onPageBegin(value: string): void {
+    this.diagnosticNavigationId = util.generateRandomUUID(true);
+    this.diagnosticDocumentId = util.generateRandomUUID(true);
+    const diagnosticNavigationId = this.diagnosticNavigationId;
     this.documentReady = false;
     this.loadingRequest = false;
     this.pendingHtmlNavigation = false;
@@ -405,6 +423,7 @@ export class GYWebView extends KuiklyRenderBaseView {
     this.pageMessageStarted = true;
     this.revokePending(!initial);
     if (controllerOwner === this.controller && this.isRenderActive(ownerToken)) this.emit({ type: 'pageStarted', url: value });
+    if (controllerOwner === this.controller && this.isRenderActive(ownerToken) && diagnosticNavigationId === this.diagnosticNavigationId) this.diagnostic('DOCUMENT_STARTED', 'OHOS_PAGE_BEGIN', value, true);
   }
 
   /** 当前文档可绘制时执行 DOM_READY 脚本并尝试主文档端口握手。 */
@@ -416,6 +435,7 @@ export class GYWebView extends KuiklyRenderBaseView {
     this.runScripts('DOM_READY');
     this.installBridge();
     this.emitHistory();
+    if (controllerOwner === this.controller && this.isRenderActive(ownerToken)) this.diagnostic('CONTENT_COMMITTED', 'OHOS_PAGE_VISIBLE', value);
   }
 
   /** 当前文档完成时执行完成脚本并更新历史。 */
@@ -428,6 +448,7 @@ export class GYWebView extends KuiklyRenderBaseView {
     this.runScripts('DOCUMENT_FINISHED');
     this.installBridge();
     this.emitHistory();
+    if (controllerOwner === this.controller && this.isRenderActive(ownerToken)) this.diagnostic('DOCUMENT_FINISHED', 'OHOS_PAGE_END', value);
   }
 
   /** 返回原生首航注入脚本；JS 关闭为空，可信限定由页面内主文档门禁再次检查。 */
@@ -864,6 +885,16 @@ listen('pagehide',function(){active=false;revoke(key,nonce)});
   }
 
   call(method: string, params: KRAny, callback: KuiklyRenderCallback | null): KRAny {
+    if (method === 'subscribeDiagnostics') {
+      let accepted = false;
+      try {
+        const args = JSON.parse(typeof params === 'string' ? params : '{}') as DiagnosticSubscription;
+        if (!this.lifetime.disposed && this.eventCallback && typeof args.enabled === 'boolean') {
+          this.diagnosticEventsEnabled = args.enabled; accepted = true;
+        }
+      } catch (_) {}
+      callback?.({ result: accepted }); return null;
+    }
     if (method === 'completePermissionExplanation') {
       let accepted = false;
       try {
@@ -918,6 +949,21 @@ listen('pagehide',function(){active=false;revoke(key,nonce)});
     try { return this.controller.getUrl(); } catch (_) { return ''; }
   }
 
+  private diagnostic(action: string, source: string, target?: string, exact: boolean = false, related: boolean = true): void {
+    if (!this.diagnosticEventsEnabled || !this.eventCallback || this.lifetime.disposed || this.diagnosticCount >= 128) return;
+    const now = Date.now();
+    if (now - this.diagnosticWindow >= 1000 || now < this.diagnosticWindow) { this.diagnosticWindow = now; this.diagnosticWindowCount = 0; }
+    if (this.diagnosticWindowCount >= 8) return;
+    this.diagnosticCount++; this.diagnosticWindowCount++;
+    const event: WebEvent = { type: 'diagnostic', instanceId: this.diagnosticInstanceId, action: action, source: source,
+      binding: related && this.diagnosticNavigationId ? (exact ? 'EXACT' : 'CANDIDATE') : 'UNKNOWN' };
+    if (related && this.diagnosticNavigationId) { event.navigationId = this.diagnosticNavigationId; event.documentId = this.diagnosticDocumentId; }
+    const safeOrigin = this.sensitiveDiagnostics ? '' : origin(target || '');
+    const match = /^(https?):\/\/([a-z0-9.-]{1,253})(?::[0-9]+)?$/.exec(safeOrigin);
+    if (match) { event.scheme = match[1]; event.host = match[2]; }
+    try { this.emit(event); } catch (_) {}
+  }
+
   /** 交付当前实例事件；销毁后静默丢弃，回调在所属 UI 执行链执行。 */
   emit(event: WebEvent): void { if (!this.lifetime.disposed) this.eventCallback?.(event); }
   /** 发布中立主文档错误，errorCode/httpStatus 可缺省。 */
@@ -928,6 +974,7 @@ listen('pagehide',function(){active=false;revoke(key,nonce)});
     this.mainDocumentFailed = true;
     this.emit({ type: 'loadFailed', kind: kind, message: message, url: this.attached ? this.currentUrl() : '',
       errorCode: errorCode, httpStatus: httpStatus, sslReason: sslReason, isMainFrame: true });
+    if (controllerOwner === this.controller && ownerToken === this.renderToken && !this.lifetime.disposed) this.diagnostic('LOAD_FAILED', 'OHOS_LOAD_ERROR');
   }
   /** 当前 Controller 存活时发布历史可用性和地址。 */
   emitHistory(): void {
