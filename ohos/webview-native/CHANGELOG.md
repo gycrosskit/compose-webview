@@ -1,3 +1,10 @@
+## 2.5.8
+
+- 最低兼容版本调整为 HarmonyOS `6.0.0(20)`，生产 HAR 与独立消费者保持一致；target 保留 `6.0.2(22)`。
+- 仅发布新的 HarmonyOS patch；Maven 与 iOS Native 沿用 `2.5.7`，业务实现、公开 API 和厂商 SDK 保持。
+- SystemActions Native 精确依赖升级为 `1.1.4`，与消费者使用同一窗口 owner；候选及正式 Registry 字节分别验证。
+- 本轮处于发布准备；SDK、实际包内容、Registry 安装与 API 20 真机行为分别留证。
+
 ## 2.5.7
 
 状态：私有 OHPM 发布准备，来源 Tag 为 `har-2.5.7`；Registry、实际 HAR、独立消费与设备验收分别确认。
