@@ -1,3 +1,7 @@
+## API 20 候选
+
+本轮 HAR `2.5.8` 的 compatible 为 `6.0.0(20)`，target 保留 `6.0.2(22)`；SystemActions Native 精确依赖 `1.1.4`。以下历史记录不代替本轮 SDK、Registry 消费和 API 20 真机验收。
+
 # 鸿蒙验证记录
 
 日期：2026-09-30。工作分支：`codex/kuikly-webview`。候选：`@gycrosskit/webview:0.2.0`（未发布）。

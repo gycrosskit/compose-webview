@@ -1,6 +1,6 @@
 # GY WebView 鸿蒙 HAR
 
-`@gycrosskit/webview` 的 **2.5.7** 发布准备，来源为 `har-2.5.7`。配套 Maven core/Kuikly `2.5.7`，iOS 使用 `native-2.5.7`；逐渠道确认发布和独立消费后再升级宿主。本组件自己封装系统 ArkWeb，供 Kuikly 2.29.1 使用，最低 HarmonyOS 6.0.2 / API 22。依赖 `@kuikly-open/render:^2.29.1` 与 `@gycrosskit/system-actions-native:1.0.2`，后者提供共用窗口执行 owner。
+`@gycrosskit/webview` 的 **2.5.8** 发布准备，来源为 `har-2.5.8`。配套 Maven core/Kuikly `2.5.7`，iOS 使用 `native-2.5.7`；逐渠道确认发布和独立消费后再升级宿主。本组件自己封装系统 ArkWeb，供 Kuikly 2.29.1 使用，最低 HarmonyOS 6.0.0 / API 20，target 保留 API 22。依赖 `@kuikly-open/render:^2.29.1` 与 `@gycrosskit/system-actions-native:1.1.4`，后者提供共用窗口执行 owner。
 
 rc.14 修复初始页面 URL 规范化：scheme/host 大小写、默认端口和空路径按同一文档身份匹配；path/query/fragment 保留原字节，allowedUrls 仍匹配实际 URL 原字符串。主帧 capability、nonce、owner 与单次回复门禁保持有效。
 
@@ -10,23 +10,23 @@ rc.14 修复初始页面 URL 规范化：scheme/host 大小写、默认端口和
 
 ## 安装与注册
 
-本组件依赖 `@gycrosskit/system-actions-native:1.0.2`。默认使用 `WindowPolicyController.shared`，多 WindowStage 宿主覆写 `windowPolicyController()`，与所属窗口的其他能力共用同一实例。
+本组件依赖 `@gycrosskit/system-actions-native:1.1.4`。默认使用 `WindowPolicyController.shared`，多 WindowStage 宿主覆写 `windowPolicyController()`，与所属窗口的其他能力共用同一实例。
 
 ## 安装
 
 先按组织要求配置私有 OHPM Registry 和访问身份，再安装精确版本。
 
 ```bash
-ohpm install @gycrosskit/webview@2.5.7
+ohpm install @gycrosskit/webview@2.5.8
 ```
 
-本地候选消费使用 `assembleHar` 输出并核对 SHA-256。干净消费者的 WebView 和宿主直接依赖共用同一个 system-actions `1.0.2`。本地候选消费与私库正式安装分别验收。
+本地候选消费使用 `assembleHar` 输出并核对 SHA-256。干净消费者的 WebView 和宿主直接依赖共用同一个 system-actions `1.1.4`。本地候选消费与私库正式安装分别验收。
 
 ```json
 {
   "dependencies": {
     "@gycrosskit/webview": "file:./libs/WebViewNative.har",
-    "@gycrosskit/system-actions-native": "1.0.2"
+    "@gycrosskit/system-actions-native": "1.1.4"
   },
   "overrides": {
     "@gycrosskit/system-actions-native": "file:./libs/SystemActionsNative.har"
@@ -140,7 +140,7 @@ rc.9 的 HostSuffix 可声明 `scheme="https"`、`includeRoot=false`、`rejectUs
 
 具名通道不等待 PageVisible/PageEnd；非空频道用 API15 `runJavaScriptOnDocumentStart` 按数组顺序先安装 facade；Bridge 和每个调用方脚本仍是独立 ScriptItem。空频道继续原 legacy 注入数组。自身 iframe 无 capability 被拒绝；可访问 parent facade 的同源 iframe 使用父文档 capability，与 Android/WK 一致，不提供 JavaScript 调用栈隔离。后续导航、隐藏、stop、失败或销毁永久撤销；show/H5 reload 不恢复，显式 reload 以新 Controller 重建。每条 UTF-8 64 KiB、最多 128 待回复，旧 replyId/nonce/owner 不可跨文档使用。
 
-本地源与实际 HAR 合同检查使用生产 ETS/生成 JS，系统 SDK 由测试替身隔离；API22 配置由本机 SDK 编译。不等于真 ArkWeb/设备验收，仍需确认 document-start 的同步 Proxy/URL query 与首段脚本实际时序。
+本地源与实际 HAR 合同检查使用生产 ETS/生成 JS，系统 SDK 由测试替身隔离；历史 API22 配置由本机 SDK 编译；本轮 API20 兼容配置须单独编译验证。不等于真 ArkWeb/设备验收，仍需确认 document-start 的同步 Proxy/URL query 与首段脚本实际时序。
 
 OHOS `replyPageMessage` Boolean 与 A/i 一致：通过当前 owner/nonce/input/单次 replyId 检查并提交原生 JS 队列即 true；不存在 onmessage、H5 handler 抛错或异步 JS 拒绝不改写已受理结果。它不是交付确认或业务 ACK。同步 SDK 提交失败返回 false；旧 ID、撤销或新文档返回 false。
 
