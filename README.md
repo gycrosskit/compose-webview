@@ -1,8 +1,13 @@
 # GY CrossKit WebView
 
+## HarmonyOS API 20 候选：HAR 2.5.8
+
+本轮仅调整 HarmonyOS：`compatibleSdkVersion` 为 `6.0.0(20)`，`targetSdkVersion` 保留 `6.0.2(22)`；私有 OHPM 候选为 `@gycrosskit/webview@2.5.8`，来源 Tag `har-2.5.8`。Maven 与 iOS Native 沿用 `2.5.7`，不重发其他渠道。源码配置、SDK 编译、Registry 发布、独立消费及 API 20 设备行为分别验收；当前尚未完成本轮发布与设备验收。
+
+
 `2.5.7` 三端发布准备，新增默认关闭的原生导航诊断：新版 Kuikly Renderer 注册 `onEvent` 后调用 `GYWebView.subscribeDiagnostics(true)`，接收 `WebViewEvent.Diagnostic`。不改变导航和 popup 策略；实例、文档关系与观察边界见[功能与平台差异](docs/功能与平台差异.md#原生导航诊断未发布候选)。
 
-本轮配套 Maven/JitPack `2.5.7`、iOS Git Pod `native-2.5.7`、私有 OHPM `@gycrosskit/webview@2.5.7`（来源 `har-2.5.7`）。以下精确安装示例是本轮目标，只有相应渠道发布与独立消费确认后才可用于 App 正式升级；本次不修改 App。Maven 升级须同步新版 core/Kuikly，iOS 与 Harmony 还须升级对应原生制品；仅更新其中一层不会自动启用诊断。
+本轮配套 Maven/JitPack `2.5.7`、iOS Git Pod `native-2.5.7`、私有 OHPM `@gycrosskit/webview@2.5.8`（来源 `har-2.5.8`）。以下精确安装示例是本轮目标，只有相应渠道发布与独立消费确认后才可用于 App 正式升级；本次不修改 App。Maven 升级须同步新版 core/Kuikly，iOS 与 Harmony 还须升级对应原生制品；仅更新其中一层不会自动启用诊断。
 
 历史 iOS Git Pod `2.5.4` 修复旧版 WebKit 关闭视频呈现时可能闪退，Maven `2.5.6` 包含 Android 旧内核消息通道修复；历史 HAR/OHPM `2.5.3` 提供主文档 SSL 诊断，旧版本与原验收记录保留。
 
@@ -37,7 +42,7 @@ Android 应用 Bridge 通过 `addJavascriptInterface` 收信，沿用已有 H5 �
 | --- | --- | --- |
 | Android | `webview-kuikly` | API 24；Kuikly 原生能力使用 ComponentActivity |
 | iOS | Kuikly KLIB + `GYWebView` Pod | iOS 15；原生文件选择要求 iOS 18.4+ |
-| HarmonyOS | `webview-kuikly` KLIB + `@gycrosskit/webview` HAR | HarmonyOS 6.0.2 / API 22；Kuikly render 2.29.1 |
+| HarmonyOS | `webview-kuikly` KLIB + `@gycrosskit/webview` HAR | HarmonyOS 6.0.0 / API 20；Kuikly render 2.29.1 |
 
 UI 无关契约位于 `webview-core`，由 UI 模块传递依赖。当前候选工具链：Kotlin `2.2.21-1.0.0`、Kuikly core `2.29.1-2.0.21-ohos`；OHOS 插件及传递依赖仓库见 [接入指南](docs/接入指南.md#ohos-工具链仓库)。
 
@@ -76,7 +81,7 @@ pod 'GYWebView', :git => 'https://github.com/gycrosskit/compose-webview.git', :t
 原生 Pod 的 Renderer 范围为 `>= 2.29.1, < 3.0`，由宿主统一选择；消费边界见
 [Renderer 依赖约束](docs/功能与平台差异.md#renderer-依赖约束)。
 
-HarmonyOS 本轮通过私有 OHPM 安装 `@gycrosskit/webview@2.5.7`。接线见[鸿蒙接入指南](ohos/webview-native/README.md)。
+HarmonyOS 本轮通过私有 OHPM 安装 `@gycrosskit/webview@2.5.8`。接线见[鸿蒙接入指南](ohos/webview-native/README.md)。
 
 ## 快速使用
 
