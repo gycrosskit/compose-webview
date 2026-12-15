@@ -3,7 +3,7 @@
 ===/Users/guoyang/.codex/worktrees/aoci-compose-webview/compose-webview/===
 .gitattributes[FC3T]: F:固定文本检出的 LF 行尾以保持 AOCI 字节基线跨平台一致 | R:- | A:- | S:-
 .gitignore[FC3T]: F:忽略本地构建、OHOS 工具生成文件、Python cache 与机器 MCP 配置 | R:- | A:- | S:-
-AGENTS.md[SG6S]: F:定义组件评审和 AOCI 会话与维护合同 | R:code:README.md | A:aoci_rules,aoci_overview,aoci_maintain | S:WebView 生命周期检查须区分旧/新 owner 与平台差异
+AGENTS.md[SG6T]: F:界定 WebView 自动差异评审、专项清理授权和 AOCI 维护要求 | R:code:README.md | A:aoci_rules,aoci_overview,aoci_maintain | S:旧操作清理不得撤销新请求，区分原生方法与组件 State，并分别核对各平台回调终止时序
 CHANGELOG.md[SV5S]: F:记录WebView三端版本、功能和Harmony兼容调整 | R:code:README.md,code:docs/功能与平台差异.md | A:- | S:HAR2.5.8最低API20并精确依赖SystemActions1.1.4；Maven及Pod保留2.5.7，各渠道与设备验收分别留证
 GYWebView.podspec[FV7T]: F:声明GYWebView 2.5.7原生Pod的源码与Renderer依赖 | R:code:ios/Sources/GYWebView.h,code:ios/Sources/GYWebView.m | A:GYWebView | S:通过native-版本标签分发，最低iOS15；Renderer范围不替代宿主精确选择，保留-ObjC供Kuikly按类名加载。
 LICENSE[SS2M]: F:保留自有 WebView 源码的 Apache 2.0 许可 | R:- | A:- | S:-
