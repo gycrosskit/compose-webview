@@ -57,7 +57,7 @@ class PublicationContracts(unittest.TestCase):
             'maven-consumer': '2.5.7',
             'verify-consumer': '2.5.7',
             'pod': '2.5.7',
-            'har': '2.5.8',
+            'har': '2.5.9',
         })
         for path, current in (('CHANGELOG.md', versions['maven']),
                               ('CHANGELOG.md', versions['pod']),
@@ -75,8 +75,12 @@ class PublicationContracts(unittest.TestCase):
         self.assertEqual((har_root / 'LICENSE').read_bytes(), (root / 'LICENSE').read_bytes())
         self.assertIn(f"ohpm install @gycrosskit/webview@{versions['har']}", (har_root / 'README.md').read_text())
         consumer = json.loads((root / 'ohos/verification-consumer/consumer/oh-package.json5').read_text())
+        for directory in ('ohos', 'ohos/verification-consumer'):
+            products = json.loads((root / directory / 'build-profile.json5').read_text())['app']['products']
+            self.assertEqual([(item['compatibleSdkVersion'], item['targetSdkVersion']) for item in products],
+                             [('5.0.2(14)', '6.0.2(22)')])
         for manifest in (har, consumer):
-            self.assertEqual(manifest['dependencies']['@gycrosskit/system-actions-native'], '1.1.4')
+            self.assertEqual(manifest['dependencies']['@gycrosskit/system-actions-native'], '1.1.5')
 
     def test_empty_resource_and_forwarding_removed_api_preserved(self):
         self.assertEqual(metadata.normalize([self.native, self.shared]), 2)
