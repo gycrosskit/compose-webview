@@ -10,7 +10,7 @@ const ts = require(process.env.TYPESCRIPT_PATH || path.join(devEco, 'sdk/default
 const harArgument = process.argv.indexOf('--har');
 const mediaIntegration = process.argv.includes('--media-integration');
 if (mediaIntegration && !process.env.WEBVIEW_MEDIA_SOURCE) throw Error('--media-integration requires WEBVIEW_MEDIA_SOURCE');
-const systemActionsVersion = '1.1.4';
+const systemActionsVersion = '1.1.5';
 const webviewVersion = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../webview-native/oh-package.json5'), 'utf8')).version;
 for (const manifest of ['../webview-native/oh-package.json5', '../verification-consumer/consumer/oh-package.json5']) {
   assert.equal(JSON.parse(fs.readFileSync(path.resolve(__dirname, manifest), 'utf8')).dependencies['@gycrosskit/system-actions-native'],
@@ -123,7 +123,9 @@ const nativeErrorCodes = {
   ERR_SSL_OBSOLETE_VERSION_OR_CIPHER: -218,
   ERR_CERT_END: -219,
 };
+const deviceInfo = {sdkApiVersion: 22};
 const mocks = {
+  '@kit.BasicServicesKit': {deviceInfo},
   '@kit.PerformanceAnalysisKit': { hilog: { debug() {} } },
   '@kit.MediaKit': { media: { createAVMetadataExtractor: async () => ({ fetchMetadata: async () => ({ mimeType: 'video/mp4' }), release: async () => {} }) } },
   '@kit.CryptoArchitectureKit': { cryptoFramework: { createRandom: () => ({ generateRandomSync: size => ({ data: crypto.randomBytes(size) }) }) } },
@@ -134,13 +136,15 @@ const mocks = {
   '@kit.ArkTS': { url: { URL }, util: { generateRandomUUID: secure => secure ? crypto.randomUUID() : 'test-capture', TextEncoder: class { encodeInto(value) { return new TextEncoder().encode(value); } } } },
   '@kuikly-open/render': { KuiklyRenderBaseView: BaseView },
   '@ohos.arkui.node': { ComponentContent: class { constructor(ui, builder, options) { this.options = options; } dispose() { this.disposed = true; } } },
+  './CacheWeb': { cacheWeb() {} },
   './WebPermissionDialog': { createWebPermissionDialog() {} },
   '@kit.ArkWeb': { WebNetErrorList: nativeErrorCodes, webview: { WebviewController: Controller,
     WebCookieManager: { clearAllCookies: () => { dataCleaningCalls.push(['cookies']); return cookieDeletion.promise; } },
     WebStorage: { deleteAllData: () => { dataCleaningCalls.push(['storage']); if (dataCleaningFailure === 'storage') throw new Error('storage failed'); } },
   } },
   '@kit.ArkUI': { window: windowObject, FrameCallback: class {} },
-  '@kit.AbilityKit': { ConfigurationConstant: { ColorMode: { COLOR_MODE_DARK: 0, COLOR_MODE_LIGHT: 1 } }, abilityAccessCtrl: { PermissionStatus: { GRANTED: 0, NOT_DETERMINED: 1, DENIED: -1, RESTRICTED: 3 }, createAtManager: () => ({ getSelfPermissionStatus: name => permissionStatuses?.[name] ?? permissionStatus, requestPermissionsFromUser: (_context, names) => { permissionCalls++; requestedPermissions = Array.from(names); return permission.promise; } }) } },
+  '@kit.AbilityKit': { ConfigurationConstant: { ColorMode: { COLOR_MODE_DARK: 0, COLOR_MODE_LIGHT: 1 } }, abilityAccessCtrl: { GrantStatus: { PERMISSION_GRANTED: 0 }, PermissionStatus: { GRANTED: 0, NOT_DETERMINED: 1, DENIED: -1, RESTRICTED: 3 }, createAtManager: () => ({ checkAccessTokenSync: (token, name) => { assert.equal(token, 42); return permissionStatuses[name]; },
+    getSelfPermissionStatus: name => { assert.ok(deviceInfo.sdkApiVersion >= 20); return permissionStatuses?.[name] ?? permissionStatus; }, requestPermissionsFromUser: (_context, names) => { permissionCalls++; requestedPermissions = Array.from(names); return permission.promise; } }) } },
   '@kit.CoreFileKit': { fileIo: { OpenMode: { CREATE: 1, READ_WRITE: 2, READ_ONLY: 0 }, openSync: path => { fileOpens++; return { fd: path }; }, closeSync() {}, statSync: () => ({ size: fileSize }), readSync: (fd, buffer) => { const bytes = new Uint8Array(buffer); if (String(fd).endsWith('.png')) { if (pngValid) bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); return 8; } if (captureHeaderValid) { if (String(fd).endsWith('.mp4')) { bytes.set([0x66, 0x74, 0x79, 0x70], 4); } else bytes.set([0xff, 0xd8, 0xff]); } return 12; }, unlinkSync: path => deletedFiles.push(path) }, fileUri: { FileUri: class { constructor(uri) { this.name = uri.split('/').at(-1); } }, getUriFromPath: path => 'file://' + path }, picker: { DocumentSelectOptions: class {}, DocumentViewPicker: class { select(options) { pickerCalls.push(['document', options]); return selectedFile.promise; } } } },
   './WebViewComponent': { createGYWebView() {} },
 };
@@ -162,17 +166,19 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync(policySource, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
 }).outputText, { exports: policyExports, require: name => mocks[name] });
 mocks['@gycrosskit/system-actions-native'] = policyExports;
+let attachTimeout;
 const cache = {};
 function load(file) {
   if (cache[file]) return cache[file];
   const source = fs.readFileSync(path.join(root, file), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, experimentalDecorators: true } }).outputText;
   const exports = {};
-  vm.runInNewContext(compiled, { exports, require: name => name === './WebViewWire' ? load('WebViewWire.ts') : mocks[name],
+  vm.runInNewContext(compiled, { exports, require: name => name === './OhosWebViewDataCleaner' ? load('OhosWebViewDataCleaner.ets') : name === './WebViewWire' ? load('WebViewWire.ts') : mocks[name],
     SslError: { Invalid: 0, HostMismatch: 1, DateInvalid: 2, Untrusted: 3 },
     Observed: value => value, wrapBuilder: value => value, $r: name => name, ProtectedResourceType: { VIDEO_CAPTURE: 'video', AUDIO_CAPTURE: 'audio' },
-    FileSelectorMode: { FileOpenMultipleMode: 1 }, console, Set, Map, Promise, setTimeout,
-    WebResourceResponse: class { setResponseCode() {} setReasonMessage() {} setResponseData() {} },
+    FileSelectorMode: { FileOpenMultipleMode: 1 }, console, Set, Map, Promise,
+    setTimeout: file === 'OhosWebViewDataCleaner.ets' ? (fn, ms) => { assert.equal(ms, 5000); attachTimeout = fn; return 1; } : setTimeout,
+    clearTimeout, WebResourceResponse: class { setResponseCode() {} setReasonMessage() {} setResponseData() {} },
   }, { filename: file });
   cache[file] = exports; return exports;
 }
@@ -250,7 +256,7 @@ const requestForNavigation = (value, gesture = true, method = 'GET', redirect = 
   assert.equal(wire.navigationAllowed('http://other.test/a', true, httpPolicy), false);
 
   const { OhosWebViewDataCleaner } = load('OhosWebViewDataCleaner.ets');
-  OhosWebViewDataCleaner.clearResourceCache();
+  await OhosWebViewDataCleaner.clearFromUI({}, 'resource');
   assert.deepEqual(dataCleaningCalls.splice(0), [['cache', true]], 'resource cleanup preserves cookies and storage');
   dataCleaningFailure = 'cache';
   assert.throws(() => OhosWebViewDataCleaner.clearResourceCache(), /cache failed/);
@@ -284,6 +290,111 @@ const requestForNavigation = (value, gesture = true, method = 'GET', redirect = 
   }
   {
   const ChannelView = load('GYWebView.ets').GYWebView;
+  deviceInfo.sdkApiVersion = 14;
+  {
+    const a = new ChannelView(), b = new ChannelView();
+    await assert.rejects(OhosWebViewDataCleaner.clearWebsiteData(), /attached Web/);
+    assert.deepEqual(dataCleaningCalls, []);
+    let node;
+    const overlay = {
+      addComponentContent(content) {
+        node = content;
+        content.options.controller.removeCache = disk => dataCleaningCalls.push(['temporary', disk]);
+      },
+      removeComponentContent(content) { assert.equal(content, node); content.removed = true; }
+    };
+    const ui = { getOverlayManager: () => overlay };
+    const stalled = OhosWebViewDataCleaner.clearFromUI(ui, 'website');
+    attachTimeout();
+    await assert.rejects(stalled, /attach timed out/);
+    assert.ok(node.removed && node.disposed);
+    node.options.ready();
+    await Promise.resolve();
+    assert.deepEqual(dataCleaningCalls, [], 'late attachment cannot delete site data');
+    const resource = OhosWebViewDataCleaner.clearFromUI(ui, 'resource');
+    assert.deepEqual(dataCleaningCalls, []);
+    node.options.ready();
+    await resource;
+    assert.ok(node.removed && node.disposed);
+    assert.deepEqual(dataCleaningCalls.splice(0), [['temporary', true]]);
+    cookieDeletion = deferred();
+    const all = OhosWebViewDataCleaner.clearFromUI(ui, 'website');
+    node.options.ready();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(node.removed && node.disposed, 'release temporary Web before cookie callback');
+    assert.deepEqual(dataCleaningCalls.splice(0), [['temporary', true], ['cookies']]);
+    cookieDeletion.resolve(); await all;
+    assert.deepEqual(dataCleaningCalls.splice(0), [['storage']]);
+    const failed = OhosWebViewDataCleaner.clearFromUI(ui, 'website');
+    node.options.controller.removeCache = () => { throw Error('cache failed'); };
+    node.options.ready();
+    await assert.rejects(failed, /cache failed/);
+    assert.ok(node.removed && node.disposed);
+    assert.deepEqual(dataCleaningCalls, []);
+    for (const view of [a,b]) {
+      view.setProp('request', encoded(request())); view.onControllerAttached();
+      view.controller.removeCache = disk => dataCleaningCalls.push([view === a ? 'a' : 'b', disk]);
+    }
+    await OhosWebViewDataCleaner.clearFromUI({}, 'resource');
+    const oldToken = a.renderToken;
+    a.setProp('request', encoded(request({settings:{javaScriptEnabled:false}})));
+    OhosWebViewDataCleaner.clearResourceCache();
+    assert.deepEqual(dataCleaningCalls.splice(0), [['a',true], ['b',true]]);
+    b.renderExited();
+    assert.throws(() => OhosWebViewDataCleaner.clearResourceCache(), /attached Web/);
+    a.onControllerAttached(oldToken);
+    assert.throws(() => OhosWebViewDataCleaner.clearResourceCache(), /attached Web/);
+    a.onControllerAttached();
+    a.controller.removeCache = disk => dataCleaningCalls.push(['replacement', disk]);
+    b.onDestroy();
+    OhosWebViewDataCleaner.clearResourceCache();
+    assert.deepEqual(dataCleaningCalls.splice(0), [['replacement',true]]);
+    a.onDestroy();
+    assert.throws(() => OhosWebViewDataCleaner.clearResourceCache(), /attached Web/);
+  }
+  {
+    const view = new ChannelView(), events = [];
+    view.setProp('onEvent', event => events.push(event));
+    view.setProp('request', encoded(request())); view.onControllerAttached();
+    const camera = 'ohos.permission.CAMERA', mic = 'ohos.permission.MICROPHONE';
+    permissionStatuses = {[camera]: -1, [mic]: -1};
+    view.explainCapture = async () => true;
+    const authorize = () => view.authorizeCapture({applicationInfo:{accessTokenId:42}}, [camera,mic], () => true, false);
+    for (const permissions of [[mic,mic], [mic,'foreign'], [camera]]) {
+      permission = {promise: Promise.resolve({permissions, authResults:[-1,0]})};
+      assert.equal(await authorize(), false);
+    }
+    const settings = () => events.filter(event => event.type === 'permissionSettingsRequired');
+    for (const shown of [undefined, false, true]) {
+      permissionStatuses[mic] = -1;
+      const permissions = permissionStatuses[camera] === 0 ? [mic] : [mic,camera];
+      const result = {permissions, authResults: permissions.map(name => name === mic ? -1 : 0)};
+      if (shown !== undefined) result.dialogShownResults = [shown];
+      permission = {promise: Promise.resolve(result)};
+      const count = settings().length;
+      assert.equal(await authorize(), false);
+      assert.equal(settings().length, count, 'no settings prompt on first denial');
+      const calls = permissionCalls;
+      assert.equal(await authorize(), false);
+      assert.equal(permissionCalls, calls, 'retry offers settings without another system request');
+      assert.deepEqual(Array.from(settings()[count].permissions), ['MICROPHONE']);
+      permissionStatuses[camera] = 0; permissionStatuses[mic] = 0;
+      assert.equal(await authorize(), true, 'actual grant clears the prior denial');
+    }
+    permissionStatuses[mic] = -1;
+    permission = {promise: Promise.resolve({permissions:[mic], authResults:[0]})};
+    assert.equal(await authorize(), false, 'stale permission receipt cannot authorize');
+    assert.deepEqual(requestedPermissions, [mic]);
+    permission = deferred();
+    const pending = authorize();
+    await Promise.resolve();
+    permissionStatuses[mic] = 0;
+    permission.resolve({permissions:[mic], authResults:[0]});
+    assert.equal(await pending, true);
+    assert.equal(await authorize(), true);
+    permissionStatuses = null; permission = null; view.onDestroy();
+  }
+  deviceInfo.sdkApiVersion = 22;
   for (const enabled of [undefined, false, true]) {
     const local = new ChannelView(); local.setProp('request', encoded(request({settings: {allowFileAccess: enabled}})));
     const resource = target => ({getRequestUrl: () => target, isMainFrame: () => false});
@@ -303,25 +414,27 @@ const requestForNavigation = (value, gesture = true, method = 'GET', redirect = 
   const liveMethod = componentTail.match(/  private live\(\): boolean \{[^\n]+/)[0];
   const factorySource = ts.transpileModule('exports.Direct=class {constructor(view){this.renderView=view;this.renderToken=view.renderToken;this.controller=view.controller;}'+liveMethod+buildMethod+'};', {compilerOptions: {module: ts.ModuleKind.CommonJS,target: ts.ScriptTarget.ES2020}}).outputText;
   const directExports = {}; let nativeWeb;
-  vm.runInNewContext(factorySource, {exports: directExports, Web: () => nativeWeb});
-  for (const channels of [undefined, [], ['earlyChannel']]) {
+  vm.runInNewContext(factorySource, {exports: directExports, deviceInfo, Web: () => nativeWeb});
+  for (const api of [14, 15, 22]) for (const channels of [undefined, [], ['earlyChannel']]) {
+    deviceInfo.sdkApiVersion = api;
     for (const bad of ["throw new Error('isolated script failure');", "const = ;"]) {
       const view = new ChannelView(); view.setProp('request', encoded(request({settings: {javaScriptEnabled: true}, pageMessageChannels: channels,
         security: {...standard.security, pageBridgeEnabled: true}, scripts: [
           {id: 'failed', source: bad, injectionTime: 'DOCUMENT_START', onlyForTrustedMainFrame: true},
-          {id: 'later', source: 'window.laterInitialization=true;', injectionTime: 'DOCUMENT_START', onlyForTrustedMainFrame: true}
+          {id: 'later', source: 'window.channelAlreadyReady=!!window.earlyChannel;window.laterInitialization=true;', injectionTime: 'DOCUMENT_START', onlyForTrustedMainFrame: true}
         ]}))); view.onControllerAttached();
       const calls = []; let selectedScripts;
       const direct = new directExports.Direct(view);
       nativeWeb = {webViewAttributes() {return this;}, javaScriptProxy() {return this;}, javaScriptOnDocumentStart(scripts) {calls.push('legacy');selectedScripts = scripts;return this;}, runJavaScriptOnDocumentStart(scripts) {calls.push('ordered');selectedScripts = scripts;return this;}}; direct.build();
-      assert.deepEqual(calls, [channels?.length ? 'ordered' : 'legacy'], 'exactly one native injection API');
+      assert.deepEqual(calls, [channels?.length && api >= 15 ? 'ordered' : 'legacy'], 'exactly one native injection API');
       const listeners = {}; const page = {addEventListener: (name, callback) => {listeners[name] = callback;}}; page.top = page;
       page.GYWebViewPageMessageNative = {pageMessageBootstrap: view.pageMessageBootstrap.bind(view), pageMessagePost: view.pageMessagePost.bind(view), pageMessageRevoke: view.pageMessageRevoke.bind(view)};
       const context = {window: page, URL, location: new URL('https://trusted.test/page'), document: {readyState: 'loading'}, crypto: crypto.webcrypto, Uint8Array, TextEncoder};
-      const nativeScripts = channels?.length ? selectedScripts : [...selectedScripts].sort((a,b) => a.script < b.script ? -1 : a.script > b.script ? 1 : 0);
+      const nativeScripts = calls[0] === 'ordered' ? selectedScripts : [...selectedScripts].sort((a,b) => a.script < b.script ? -1 : a.script > b.script ? 1 : 0);
       for (const item of nativeScripts) {try {vm.runInNewContext(item.script, context);} catch (_) {}}
       assert.equal(page.laterInitialization, true, 'independent ScriptItems retain later initialization after throw/syntax error');
       assert.ok(page.GYWebViewBridge, 'user parse error cannot discard Bridge');
+      if (channels?.length) assert.equal(page.channelAlreadyReady, true, 'channel precedes dependent script');
       if (channels?.length) assert.ok(page.earlyChannel, 'bootstrap remains independent of user parse/error');
       view.setProp('request', encoded(request())); const staleCalls = []; nativeWeb = {webViewAttributes() {return this;}, javaScriptProxy() {return this;}, javaScriptOnDocumentStart() {staleCalls.push('legacy');return this;}, runJavaScriptOnDocumentStart() {staleCalls.push('ordered');return this;}}; direct.build();
       assert.equal(staleCalls.length, 0, 'old component cannot inject scripts belonging to a replacement owner'); view.onDestroy();
