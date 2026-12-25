@@ -22,7 +22,11 @@ export function consumeEvent(event: WebEvent): string { return event.type; }
 export const viewName: string = GYWebView.VIEW_NAME;
 
 /** 只编译 HAR 公开清理 API；执行时由宿主保证 UI 线程及 Web 组件已加载。 */
-export async function clearWebData(websiteData: boolean): Promise<void> {
+export async function clearWebData(websiteData: boolean, ui?: UIContext): Promise<void> {
+  if (ui) {
+    await OhosWebViewDataCleaner.clearFromUI(ui, websiteData ? 'website' : 'resource');
+    return;
+  }
   if (websiteData) {
     await OhosWebViewDataCleaner.clearWebsiteData();
   } else {

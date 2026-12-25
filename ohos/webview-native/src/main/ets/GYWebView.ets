@@ -1,3 +1,5 @@
+import { deviceInfo } from '@kit.BasicServicesKit';
+import { trackCacheController } from './OhosWebViewDataCleaner';
 import { KRAny, KuiklyRenderBaseView, KuiklyRenderCallback } from '@kuikly-open/render';
 import { ComponentContent } from '@ohos.arkui.node';
 import { webview } from '@kit.ArkWeb';
@@ -91,6 +93,8 @@ window.addEventListener('pagehide',function(){if(port)port.close();port=null;que
 export class GYWebView extends KuiklyRenderBaseView {
   /** Kuikly 原生注册名，三端保持一致。 */
   static readonly VIEW_NAME: string = 'GYWebView';
+  // 仅用于下一次用户操作的设置引导，不能代替系统授权检查。
+  private static readonly legacyDenials: Set<Permissions> = new Set();
   /** 仅属于当前 renderToken 的 ArkWeb Controller；不能跨页面持有。 */
   controller: webview.WebviewController = new webview.WebviewController();
   /** 当前已验证请求；无效输入或销毁时为 null。 */
@@ -259,6 +263,7 @@ export class GYWebView extends KuiklyRenderBaseView {
     this.exitFullscreen();
     if (requestRevision !== this.requestRevision || controllerOwner !== this.controller || ownerToken !== this.renderToken || this.lifetime.disposed) return true;
     if (this.attached) { try { this.controller.stop(); this.controller.stopAllMedia(); } catch (_) {} }
+    trackCacheController(this.controller, false);
     this.attached = false;
     this.renderFailed = false;
     this.documentReady = false;
@@ -304,6 +309,7 @@ export class GYWebView extends KuiklyRenderBaseView {
   onControllerAttached(token: number = this.renderToken): void {
     if (!this.isRenderActive(token) || this.attached) return;
     this.attached = true;
+    trackCacheController(this.controller, true);
     this.observeConfiguration();
     this.loadRequest();
     if (!this.pageOwned()) { try { this.controller.onInactive(); } catch (_) {} }
@@ -464,6 +470,12 @@ export class GYWebView extends KuiklyRenderBaseView {
     });
     request.scripts.filter(script => script.injectionTime !== 'DOCUMENT_FINISHED').forEach(script =>
       scripts.push({ script: guardedScript(script, request), scriptRules: ['*'] }));
+    // 旧 ArkWeb 按脚本文本排序并去重。保留独立脚本，避免单条语法错误影响通道和后续初始化。
+    if (deviceInfo.sdkApiVersion < 15 && request.pageMessageChannels?.length) {
+      scripts.forEach((item, index) => {
+        item.script = '/*' + index.toString().padStart(10, '0') + '*/' + item.script;
+      });
+    }
     return scripts;
   }
 
@@ -611,25 +623,55 @@ listen('pagehide',function(){active=false;revoke(key,nonce)});
     }).catch(() => { if (this.lifetime.current(generation)) this.fail('LOAD_EXCEPTION', 'Bridge bootstrap failed'); });
   }
 
+  private requirePermissionSettings(denied: Permissions[]): void {
+    this.emit({ type: 'permissionSettingsRequired', permissions: denied.map(permission => permission === 'ohos.permission.APPROXIMATELY_LOCATION' ? 'LOCATION' : (permission === 'ohos.permission.CAMERA' ? 'CAMERA' : 'MICROPHONE')) });
+  }
+
   private async authorizeCapture(context: common.UIAbilityContext, permissions: Permissions[],
     valid: () => boolean, fileCapture: boolean): Promise<boolean> {
     if (!this.visible || !this.pageOwned() || !valid()) return false;
     const access = abilityAccessCtrl.createAtManager();
-    const states = permissions.map(permission => access.getSelfPermissionStatus(permission));
-    if (states.some(status => status === abilityAccessCtrl.PermissionStatus.RESTRICTED)) return false;
-    const denied = permissions.filter((_permission, index) => states[index] === abilityAccessCtrl.PermissionStatus.DENIED);
-    if (denied.length > 0) {
-      this.emit({ type: 'permissionSettingsRequired', permissions: denied.map(permission => permission === 'ohos.permission.APPROXIMATELY_LOCATION' ? 'LOCATION' : (permission === 'ohos.permission.CAMERA' ? 'CAMERA' : 'MICROPHONE')) });
+    if (deviceInfo.sdkApiVersion >= 20) {
+      const states = permissions.map(permission => access.getSelfPermissionStatus(permission));
+      if (states.some(status => status === abilityAccessCtrl.PermissionStatus.RESTRICTED)) return false;
+      const denied = permissions.filter((_permission, index) => states[index] === abilityAccessCtrl.PermissionStatus.DENIED);
+      if (denied.length > 0) {
+        this.requirePermissionSettings(denied);
+        return false;
+      }
+      if (states.every(status => status === abilityAccessCtrl.PermissionStatus.GRANTED)) return true;
+      if (states.some(status => status === abilityAccessCtrl.PermissionStatus.NOT_DETERMINED) &&
+        !await this.explainCapture(context, permissions.filter((_permission, index) => states[index] === abilityAccessCtrl.PermissionStatus.NOT_DETERMINED), valid, fileCapture)) return false;
+      if (!this.visible || !this.pageOwned() || !valid()) return false;
+      const result = await access.requestPermissionsFromUser(context, permissions);
+      if (!valid()) return false;
+      if (result.authResults.length === permissions.length && result.authResults.every(state => state === 0)) return true;
       return false;
     }
-    if (states.every(status => status === abilityAccessCtrl.PermissionStatus.GRANTED)) return true;
-    if (states.some(status => status === abilityAccessCtrl.PermissionStatus.NOT_DETERMINED) &&
-      !await this.explainCapture(context, permissions.filter((_permission, index) => states[index] === abilityAccessCtrl.PermissionStatus.NOT_DETERMINED), valid, fileCapture)) return false;
-    if (!this.visible || !this.pageOwned() || !valid()) return false;
-    const result = await access.requestPermissionsFromUser(context, permissions);
-    if (!valid()) return false;
-    if (result.authResults.length === permissions.length && result.authResults.every(state => state === 0)) return true;
-    return false;
+    // 旧接口无法预判首次申请和拒绝。仅对缺失权限说明用途，系统回执与当前授权必须同时成立。
+    const granted = (permission: Permissions): boolean => {
+      const allowed = access.checkAccessTokenSync(context.applicationInfo.accessTokenId, permission) ===
+        abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
+      if (allowed) GYWebView.legacyDenials.delete(permission);
+      return allowed;
+    };
+    const missing = permissions.filter(permission => !granted(permission));
+    if (missing.length === 0) return true;
+    const denied = missing.filter(permission => GYWebView.legacyDenials.has(permission));
+    if (denied.length > 0) {
+      this.requirePermissionSettings(denied);
+      return false;
+    }
+    if (!await this.explainCapture(context, missing, valid, fileCapture) || !this.visible || !this.pageOwned() || !valid()) return false;
+    const result = await access.requestPermissionsFromUser(context, missing);
+    if (!valid() || result.permissions.length !== missing.length || result.authResults.length !== missing.length) return false;
+    // 系统回执可能重排。完整校验后再记录明确拒绝，首次拒绝不立即引导跳转。
+    const outcomes = missing.map(permission => result.authResults[result.permissions.indexOf(permission)]);
+    if (outcomes.some(state => state !== 0 && state !== -1)) return false;
+    missing.forEach((permission, index) => {
+      if (outcomes[index] === -1) GYWebView.legacyDenials.add(permission);
+    });
+    return outcomes.every(state => state === 0) && permissions.every(granted);
   }
 
   private explainCapture(context: common.UIAbilityContext, permissions: Permissions[], valid: () => boolean,
@@ -985,6 +1027,7 @@ listen('pagehide',function(){active=false;revoke(key,nonce)});
   /** 标记渲染进程失败，撤销所有能力；reload 会重建 Controller。 */
   renderExited(): void {
     const controllerOwner = this.controller; const ownerToken = this.renderToken;
+    trackCacheController(controllerOwner, false);
     this.renderFailed = true; this.documentReady = false; this.revokePending();
     if (controllerOwner !== this.controller || ownerToken !== this.renderToken || this.lifetime.disposed) return;
     this.exitFullscreen();
@@ -1027,6 +1070,7 @@ listen('pagehide',function(){active=false;revoke(key,nonce)});
     requests.forEach(request => { try { request.deny(); } catch (_) {} });
   }
   onDestroy(): void {
+    trackCacheController(this.controller, false);
     if (this.environmentContext && this.environmentId !== null) {
       try { this.environmentContext.off('environment', this.environmentId).catch(() => {}); } catch (_) {}
     }

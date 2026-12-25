@@ -1,9 +1,10 @@
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { KuiklyRenderBaseView } from '@kuikly-open/render';
 import { GYWebView } from './GYWebView';
 import { webview } from '@kit.ArkWeb';
 import { networkErrorKind, networkSslReason, certificateSslReason } from './WebViewWire';
 
-// 两个原生 Web 分支共享现有属性和事件；只把注入 API 留在各分支，避免重复事件链。
+// 原生 Web 分支共享现有属性和事件；只把注入 API 留在各分支，避免重复事件链。
 @Extend(Web)
 function webViewAttributes(view: GYWebView, token: number) {
   .backgroundColor(Color.Transparent)
@@ -75,11 +76,19 @@ struct GYWebViewComponent {
   build() {
     if (this.live()) {
       if (this.renderView.request?.pageMessageChannels?.length) {
-        Web({ src: '', controller: this.controller })
-          .javaScriptProxy({ object: this.renderView, name: 'GYWebViewPageMessageNative',
-            methodList: ['pageMessageBootstrap', 'pageMessagePost', 'pageMessageRevoke'], controller: this.controller })
-          .runJavaScriptOnDocumentStart(this.renderView.documentStartScripts())
-          .webViewAttributes(this.renderView, this.renderToken)
+        if (deviceInfo.sdkApiVersion >= 15) {
+          Web({ src: '', controller: this.controller })
+            .javaScriptProxy({ object: this.renderView, name: 'GYWebViewPageMessageNative',
+              methodList: ['pageMessageBootstrap', 'pageMessagePost', 'pageMessageRevoke'], controller: this.controller })
+            .runJavaScriptOnDocumentStart(this.renderView.documentStartScripts())
+            .webViewAttributes(this.renderView, this.renderToken)
+        } else {
+          Web({ src: '', controller: this.controller })
+            .javaScriptProxy({ object: this.renderView, name: 'GYWebViewPageMessageNative',
+              methodList: ['pageMessageBootstrap', 'pageMessagePost', 'pageMessageRevoke'], controller: this.controller })
+            .javaScriptOnDocumentStart(this.renderView.documentStartScripts())
+            .webViewAttributes(this.renderView, this.renderToken)
+        }
       } else {
         Web({ src: '', controller: this.controller })
           .javaScriptOnDocumentStart(this.renderView.documentStartScripts())
